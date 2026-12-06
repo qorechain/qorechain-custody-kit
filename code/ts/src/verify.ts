@@ -35,27 +35,44 @@ export interface VerifyTxResult {
   pq: { valid: boolean; signBytesVersion: string | null; reason: string | null } | null;
 }
 
-/** Verify a single-signer transaction. Throws on malformed input, never on a bad signature. */
+const SIGN_MODE_DIRECT = 1;
+
+/** The only public key type URL a transaction signed with each classical key type may record. */
+const PUBLIC_KEY_TYPE_URLS: Readonly<Record<string, string>> = {
+  secp256k1: "/cosmos.crypto.secp256k1.PubKey",
+  eth_secp256k1: "/cosmos.evm.crypto.v1.ethsecp256k1.PubKey",
+};
+
+/**
+ * Verify a single-signer transaction. Throws on malformed input, never on a bad signature.
+ * `valid` also requires SIGN_MODE_DIRECT and exactly the expected public key type.
+ */
 export function verifyTx(args: VerifyTxArgs): VerifyTxResult {
   const decoded = decodeTx(args.txBytes);
-  const signer = decoded.signers[0];
-  let signerKey: VerifyTxResult["signerKey"] = "absent";
-  if (decoded.signers.length === 1 && signer?.publicKey) {
-    signerKey = signer.publicKey === toHex(args.classicalPublicKey) ? "match" : "mismatch";
-  } else if (decoded.signers.length !== 1) {
-    signerKey = "mismatch";
+  const keyType = args.classicalKeyType ?? "secp256k1";
+  const signer = decoded.signers.length === 1 ? decoded.signers[0]! : null;
+  let signerKey: VerifyTxResult["signerKey"] = "mismatch";
+  if (signer && signer.publicKeyType === null) signerKey = "absent";
+  else if (
+    signer &&
+    signer.publicKeyType === PUBLIC_KEY_TYPE_URLS[keyType] &&
+    signer.publicKey !== null &&
+    signer.publicKey === toHex(args.classicalPublicKey)
+  ) {
+    signerKey = "match";
   }
+  const direct = signer !== null && signer.signMode === SIGN_MODE_DIRECT;
   const r = verifyHybridTx({
     txBytes: args.txBytes,
     chainId: args.chainId,
     accountNumber: args.accountNumber,
     classicalPublicKey: args.classicalPublicKey,
-    classicalKeyType: args.classicalKeyType ?? "secp256k1",
+    classicalKeyType: keyType,
     pqPublicKey: args.pqPublicKey,
     signBytesVersion: args.signBytesVersion ?? "v2",
   });
   const pq = r.pq
     ? { valid: r.pq.valid, signBytesVersion: r.pq.signBytesVersion ?? null, reason: r.pq.reason ?? null }
     : null;
-  return { valid: r.valid && signerKey !== "mismatch", classical: r.classical, signerKey, pq };
+  return { valid: r.valid && signerKey !== "mismatch" && direct, classical: r.classical, signerKey, pq };
 }

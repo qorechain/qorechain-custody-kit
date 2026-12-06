@@ -7,10 +7,21 @@ layer is present.
 """
 
 import hashlib
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from .errors import MALFORMED_TX, UNKNOWN_FIELD, CustodyKitError
-from .proto import WIRE_LEN, Field, as_bytes, as_string, as_uint, expect_wire, read_fields
+from .proto import (
+    WIRE_LEN,
+    Field,
+    as_bytes,
+    as_string,
+    as_uint,
+    as_uint32,
+    check_singular,
+    expect_wire,
+    read_fields,
+)
 
 PQC_HYBRID_TYPE_URL = "/qorechain.pqc.v1.PQCHybridSignature"
 
@@ -46,14 +57,14 @@ KNOWN_MESSAGES: Dict[str, List[Tuple[int, str, str]]] = {
         (1, "delegator", "string"),
         (2, "validator", "string"),
         (3, "amount", "string"),
-        (4, "months", "uint"),
+        (4, "months", "uint32"),
     ],
     "/qorechain.stakingtier.v1.MsgUnlockEarly": [(1, "delegator", "string"), (2, "lock_id", "uint")],
     "/qorechain.stakingtier.v1.MsgClaimBonus": [(1, "holder", "string")],
     "/qorechain.pqc.v1.MsgRegisterPQCKeyV2": [
         (1, "sender", "string"),
         (2, "public_key", "bytes"),
-        (3, "algorithm_id", "uint"),
+        (3, "algorithm_id", "uint32"),
         (4, "ecdsa_pubkey", "bytes"),
         (5, "key_type", "string"),
         (6, "proof_of_possession", "bytes"),
@@ -88,19 +99,22 @@ def _unknown(what: str, f: Field) -> CustodyKitError:
 
 def _coin(data: bytes) -> Dict[str, str]:
     coin = {"denom": "", "amount": ""}
-    for f in read_fields(data):
+    for f in check_singular(read_fields(data), "Coin"):
         if f.num == 1:
             coin["denom"] = as_string(f, "Coin")
         elif f.num == 2:
             coin["amount"] = as_string(f, "Coin")
         else:
             raise _unknown("Coin", f)
+    # An empty amount is never read as zero.
+    if re.fullmatch(r"[0-9]+", coin["amount"]) is None:
+        raise CustodyKitError(MALFORMED_TX, f"Coin: amount {coin['amount']!r} is not a non-negative decimal integer")
     return coin
 
 
 def _io(data: bytes) -> Dict[str, Any]:
     io: Dict[str, Any] = {"address": "", "coins": []}
-    for f in read_fields(data):
+    for f in check_singular(read_fields(data), "Input/Output", (2,)):
         if f.num == 1:
             io["address"] = as_string(f, "Input/Output")
         elif f.num == 2:
@@ -113,7 +127,7 @@ def _io(data: bytes) -> Dict[str, Any]:
 def _default(kind: str) -> Any:
     if kind in ("string", "bytes"):
         return ""
-    if kind == "uint":
+    if kind in ("uint", "uint32"):
         return "0"
     if kind == "bool":
         return False
@@ -128,7 +142,8 @@ def decode_message(type_url: str, value: bytes) -> Dict[str, Any]:
     if layout is None:
         return {"typeUrl": type_url, "fields": None, "value": bytes(value).hex()}
     fields: Dict[str, Any] = {name: _default(kind) for _, name, kind in layout}
-    for f in read_fields(value):
+    repeated = [n for n, _, k in layout if k in ("coins", "strings", "io")]
+    for f in check_singular(read_fields(value), type_url, repeated):
         spec = next((s for s in layout if s[0] == f.num), None)
         if spec is None:
             raise _unknown(type_url, f)
@@ -139,6 +154,8 @@ def decode_message(type_url: str, value: bytes) -> Dict[str, Any]:
             fields[name] = as_bytes(f, type_url).hex()
         elif kind == "uint":
             fields[name] = str(as_uint(f, type_url))
+        elif kind == "uint32":
+            fields[name] = str(as_uint32(f, type_url))
         elif kind == "bool":
             fields[name] = as_uint(f, type_url) != 0
         elif kind == "coin":
@@ -155,7 +172,7 @@ def decode_message(type_url: str, value: bytes) -> Dict[str, Any]:
 def _any(data: bytes, what: str) -> Tuple[str, bytes]:
     type_url = ""
     value = b""
-    for f in read_fields(data):
+    for f in check_singular(read_fields(data), what):
         if f.num == 1:
             type_url = as_string(f, what)
         elif f.num == 2:
@@ -167,9 +184,9 @@ def _any(data: bytes, what: str) -> Tuple[str, bytes]:
 
 def _pqc_layer(data: bytes) -> Dict[str, int]:
     out = {"algorithmId": 0, "signatureLength": 0, "publicKeyLength": 0}
-    for f in read_fields(data):
+    for f in check_singular(read_fields(data), "PQCHybridSignature"):
         if f.num == 1:
-            out["algorithmId"] = as_uint(f, "PQCHybridSignature")
+            out["algorithmId"] = as_uint32(f, "PQCHybridSignature")
         elif f.num == 2:
             out["signatureLength"] = len(as_bytes(f, "PQCHybridSignature"))
         elif f.num == 3:
@@ -181,21 +198,25 @@ def _pqc_layer(data: bytes) -> Dict[str, int]:
 
 def _signer(data: bytes) -> Dict[str, Any]:
     s: Dict[str, Any] = {"publicKeyType": None, "publicKey": None, "sequence": "0", "signMode": None}
-    for f in read_fields(data):
+    for f in check_singular(read_fields(data), "SignerInfo"):
         if f.num == 1:
             type_url, value = _any(as_bytes(f, "SignerInfo"), "SignerInfo.public_key")
             s["publicKeyType"] = type_url
             if type_url in _SINGLE_KEY_TYPES:
-                for k in read_fields(value):
+                for k in check_singular(read_fields(value), "PubKey"):
                     if k.num == 1:
                         s["publicKey"] = as_bytes(k, "PubKey").hex()
                     else:
                         raise _unknown("PubKey", k)
         elif f.num == 2:
-            for m in read_fields(as_bytes(f, "ModeInfo")):
+            modes = read_fields(as_bytes(f, "ModeInfo"))
+            # single (1) and multi (2) are one oneof: at most one of them.
+            if len(modes) > 1:
+                raise CustodyKitError(MALFORMED_TX, "ModeInfo: more than one sum field")
+            for m in modes:
                 if m.num == 1:
                     s["signMode"] = 0
-                    for single in read_fields(as_bytes(m, "ModeInfo.Single")):
+                    for single in check_singular(read_fields(as_bytes(m, "ModeInfo.Single")), "ModeInfo.Single"):
                         if single.num == 1:
                             s["signMode"] = as_uint(single, "ModeInfo.Single")
                         else:
@@ -217,7 +238,7 @@ def decode_tx(tx_bytes: bytes) -> Dict[str, Any]:
     body: Optional[bytes] = None
     auth: Optional[bytes] = None
     signature_count = 0
-    for f in read_fields(tx_bytes):
+    for f in check_singular(read_fields(tx_bytes), "TxRaw", (3,)):
         if f.num == 1:
             body = as_bytes(f, "TxRaw")
         elif f.num == 2:
@@ -245,7 +266,7 @@ def decode_tx(tx_bytes: bytes) -> Dict[str, Any]:
         "signatureCount": signature_count,
     }
 
-    for f in read_fields(body):
+    for f in check_singular(read_fields(body), "TxBody", (1, 1023, 2047)):
         if f.num == 1:
             type_url, value = _any(as_bytes(f, "TxBody"), "TxBody.messages")
             tx["messages"].append(decode_message(type_url, value))
@@ -256,7 +277,7 @@ def decode_tx(tx_bytes: bytes) -> Dict[str, Any]:
         elif f.num == 4:
             tx["unordered"] = as_uint(f, "TxBody") != 0
         elif f.num == 5:
-            for t in read_fields(as_bytes(f, "TxBody")):
+            for t in check_singular(read_fields(as_bytes(f, "TxBody")), "Timestamp"):
                 if t.num == 1:
                     tx["timeoutTimestampSeconds"] = str(as_uint(t, "Timestamp"))
                 elif t.num == 2:
@@ -274,11 +295,11 @@ def decode_tx(tx_bytes: bytes) -> Dict[str, Any]:
         else:
             raise _unknown("TxBody", f)
 
-    for f in read_fields(auth):
+    for f in check_singular(read_fields(auth), "AuthInfo", (1,)):
         if f.num == 1:
             tx["signers"].append(_signer(as_bytes(f, "AuthInfo")))
         elif f.num == 2:
-            for g in read_fields(as_bytes(f, "AuthInfo")):
+            for g in check_singular(read_fields(as_bytes(f, "AuthInfo")), "Fee", (1,)):
                 if g.num == 1:
                     tx["fee"]["amount"].append(_coin(as_bytes(g, "Fee")))
                 elif g.num == 2:

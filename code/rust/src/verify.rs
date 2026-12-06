@@ -70,18 +70,39 @@ pub struct VerifyTxResult {
     pub pq: Option<PqOutcome>,
 }
 
+const SIGN_MODE_DIRECT: u64 = 1;
+
+/// The only public key type URL a transaction signed with `t` may record.
+fn public_key_type_url(t: ClassicalKeyType) -> &'static str {
+    match t {
+        ClassicalKeyType::Secp256k1 => "/cosmos.crypto.secp256k1.PubKey",
+        ClassicalKeyType::EthSecp256k1 => "/cosmos.evm.crypto.v1.ethsecp256k1.PubKey",
+    }
+}
+
 /// Verify a single-signer transaction. Errors on malformed input, never on a bad signature.
+/// `valid` also requires SIGN_MODE_DIRECT and exactly the expected public key type.
 pub fn verify_tx(args: &VerifyTxArgs<'_>) -> Result<VerifyTxResult> {
     let decoded = decode_tx(args.tx_bytes)?;
-    let signer_key = if decoded.signers.len() != 1 {
-        "mismatch"
+    let signer = if decoded.signers.len() == 1 {
+        Some(&decoded.signers[0])
     } else {
-        match &decoded.signers[0].public_key {
-            Some(k) if *k == hex::encode(args.classical_public_key) => "match",
-            Some(_) => "mismatch",
-            None => "absent",
-        }
+        None
     };
+    let signer_key = match signer {
+        None => "mismatch",
+        Some(s) => match (&s.public_key_type, &s.public_key) {
+            (None, _) => "absent",
+            (Some(t), Some(k))
+                if t == public_key_type_url(args.classical_key_type)
+                    && *k == hex::encode(args.classical_public_key) =>
+            {
+                "match"
+            }
+            _ => "mismatch",
+        },
+    };
+    let direct = signer.is_some_and(|s| s.sign_mode == Some(SIGN_MODE_DIRECT));
     let r = verify_hybrid_tx(&VerifyHybridTxArgs {
         tx_bytes: args.tx_bytes,
         chain_id: args.chain_id,
@@ -98,7 +119,7 @@ pub fn verify_tx(args: &VerifyTxArgs<'_>) -> Result<VerifyTxResult> {
         reason: p.reason.map(|x| x.as_str().to_string()),
     });
     Ok(VerifyTxResult {
-        valid: r.valid && signer_key != "mismatch",
+        valid: r.valid && signer_key != "mismatch" && direct,
         classical: r.classical,
         signer_key,
         pq,

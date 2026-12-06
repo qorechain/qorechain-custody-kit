@@ -85,6 +85,7 @@ type fieldKind int
 const (
 	kString fieldKind = iota
 	kUint
+	kUint32
 	kBool
 	kBytes
 	kCoin
@@ -128,12 +129,12 @@ var knownMessages = map[string][]fieldSpec{
 		{1, "delegator_address", kString}, {2, "withdraw_address", kString},
 	},
 	"/qorechain.stakingtier.v1.MsgLockDelegation": {
-		{1, "delegator", kString}, {2, "validator", kString}, {3, "amount", kString}, {4, "months", kUint},
+		{1, "delegator", kString}, {2, "validator", kString}, {3, "amount", kString}, {4, "months", kUint32},
 	},
 	"/qorechain.stakingtier.v1.MsgUnlockEarly": {{1, "delegator", kString}, {2, "lock_id", kUint}},
 	"/qorechain.stakingtier.v1.MsgClaimBonus":  {{1, "holder", kString}},
 	"/qorechain.pqc.v1.MsgRegisterPQCKeyV2": {
-		{1, "sender", kString}, {2, "public_key", kBytes}, {3, "algorithm_id", kUint},
+		{1, "sender", kString}, {2, "public_key", kBytes}, {3, "algorithm_id", kUint32},
 		{4, "ecdsa_pubkey", kBytes}, {5, "key_type", kString}, {6, "proof_of_possession", kBytes},
 	},
 	"/qorechain.pqc.v1.MsgRotatePQCKey": {
@@ -167,6 +168,9 @@ func decodeCoin(b []byte) (Coin, error) {
 	if err != nil {
 		return c, err
 	}
+	if err := checkSingular(fs, "Coin"); err != nil {
+		return c, err
+	}
 	for _, f := range fs {
 		switch f.num {
 		case 1:
@@ -180,7 +184,24 @@ func decodeCoin(b []byte) (Coin, error) {
 			return c, err
 		}
 	}
+	if !isDecimal(c.Amount) {
+		return c, malformed("Coin: amount %q is not a non-negative decimal integer", c.Amount)
+	}
 	return c, nil
+}
+
+// isDecimal reports whether s is a non-empty string of ASCII digits. An
+// empty amount is never read as zero.
+func isDecimal(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func decodeCoinField(f field, what string) (Coin, error) {
@@ -195,6 +216,9 @@ func decodeIO(b []byte) (InputOutput, error) {
 	io := InputOutput{Coins: []Coin{}}
 	fs, err := readFields(b)
 	if err != nil {
+		return io, err
+	}
+	if err := checkSingular(fs, "Input/Output", 2); err != nil {
 		return io, err
 	}
 	for _, f := range fs {
@@ -219,7 +243,7 @@ func defaultFor(k fieldKind) any {
 	switch k {
 	case kString, kBytes:
 		return ""
-	case kUint:
+	case kUint, kUint32:
 		return "0"
 	case kBool:
 		return false
@@ -249,6 +273,15 @@ func DecodeMessage(typeURL string, value []byte) (DecodedMessage, error) {
 	if err != nil {
 		return DecodedMessage{}, err
 	}
+	var repeated []uint64
+	for _, s := range layout {
+		if s.kind == kCoins || s.kind == kStrings || s.kind == kIO {
+			repeated = append(repeated, s.num)
+		}
+	}
+	if err := checkSingular(fs, typeURL, repeated...); err != nil {
+		return DecodedMessage{}, err
+	}
 	for _, f := range fs {
 		var spec *fieldSpec
 		for i := range layout {
@@ -270,6 +303,10 @@ func DecodeMessage(typeURL string, value []byte) (DecodedMessage, error) {
 		case kUint:
 			var v uint64
 			v, err = asUint(f, typeURL)
+			fields[spec.name] = strconv.FormatUint(v, 10)
+		case kUint32:
+			var v uint64
+			v, err = asUint32(f, typeURL)
 			fields[spec.name] = strconv.FormatUint(v, 10)
 		case kBool:
 			var v uint64
@@ -309,6 +346,9 @@ func decodeAny(b []byte, what string) (string, []byte, error) {
 	if err != nil {
 		return "", nil, err
 	}
+	if err := checkSingular(fs, what); err != nil {
+		return "", nil, err
+	}
 	for _, f := range fs {
 		switch f.num {
 		case 1:
@@ -331,10 +371,13 @@ func decodePqcLayer(b []byte) (PqcLayerSummary, error) {
 	if err != nil {
 		return out, err
 	}
+	if err := checkSingular(fs, "PQCHybridSignature"); err != nil {
+		return out, err
+	}
 	for _, f := range fs {
 		switch f.num {
 		case 1:
-			out.AlgorithmID, err = asUint(f, "PQCHybridSignature")
+			out.AlgorithmID, err = asUint32(f, "PQCHybridSignature")
 		case 2:
 			var s []byte
 			s, err = asBytes(f, "PQCHybridSignature")
@@ -364,6 +407,9 @@ func decodeSigner(b []byte) (DecodedSigner, error) {
 	if err != nil {
 		return s, err
 	}
+	if err := checkSingular(fs, "SignerInfo"); err != nil {
+		return s, err
+	}
 	for _, f := range fs {
 		switch f.num {
 		case 1:
@@ -379,6 +425,9 @@ func decodeSigner(b []byte) (DecodedSigner, error) {
 			if singleKeyTypes[typeURL] {
 				kfs, err := readFields(value)
 				if err != nil {
+					return s, err
+				}
+				if err := checkSingular(kfs, "PubKey"); err != nil {
 					return s, err
 				}
 				for _, k := range kfs {
@@ -402,6 +451,10 @@ func decodeSigner(b []byte) (DecodedSigner, error) {
 			if err != nil {
 				return s, err
 			}
+			// single (1) and multi (2) are one oneof: at most one of them.
+			if len(mfs) > 1 {
+				return s, malformed("ModeInfo: more than one sum field")
+			}
 			for _, m := range mfs {
 				switch m.num {
 				case 1:
@@ -413,6 +466,9 @@ func decodeSigner(b []byte) (DecodedSigner, error) {
 					}
 					sfs, err := readFields(sb)
 					if err != nil {
+						return s, err
+					}
+					if err := checkSingular(sfs, "ModeInfo.Single"); err != nil {
 						return s, err
 					}
 					for _, single := range sfs {
@@ -457,6 +513,9 @@ func DecodeTx(txBytes []byte) (DecodedTx, error) {
 	if err != nil {
 		return DecodedTx{}, err
 	}
+	if err := checkSingular(fs, "TxRaw", 3); err != nil {
+		return DecodedTx{}, err
+	}
 	for _, f := range fs {
 		switch f.num {
 		case 1:
@@ -496,6 +555,9 @@ func DecodeTx(txBytes []byte) (DecodedTx, error) {
 	if err != nil {
 		return DecodedTx{}, err
 	}
+	if err := checkSingular(bfs, "TxBody", 1, 1023, 2047); err != nil {
+		return DecodedTx{}, err
+	}
 	for _, f := range bfs {
 		switch f.num {
 		case 1:
@@ -529,6 +591,9 @@ func DecodeTx(txBytes []byte) (DecodedTx, error) {
 			}
 			var tfs []field
 			if tfs, err = readFields(b); err != nil {
+				break
+			}
+			if err = checkSingular(tfs, "Timestamp"); err != nil {
 				break
 			}
 			for _, t := range tfs {
@@ -584,6 +649,9 @@ func DecodeTx(txBytes []byte) (DecodedTx, error) {
 	if err != nil {
 		return DecodedTx{}, err
 	}
+	if err := checkSingular(afs, "AuthInfo", 1); err != nil {
+		return DecodedTx{}, err
+	}
 	for _, f := range afs {
 		switch f.num {
 		case 1:
@@ -602,6 +670,9 @@ func DecodeTx(txBytes []byte) (DecodedTx, error) {
 			}
 			var gfs []field
 			if gfs, err = readFields(b); err != nil {
+				break
+			}
+			if err = checkSingular(gfs, "Fee", 1); err != nil {
 				break
 			}
 			for _, g := range gfs {

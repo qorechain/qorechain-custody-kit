@@ -12,6 +12,8 @@ import {
   asBytes,
   asString,
   asUint,
+  asUint32,
+  checkSingular,
   expectWire,
   readFields,
   toHex,
@@ -65,7 +67,7 @@ export interface DecodedTx {
   signatureCount: number;
 }
 
-type Kind = "string" | "uint" | "bool" | "bytes" | "coin" | "coins" | "strings" | "io";
+type Kind = "string" | "uint" | "uint32" | "bool" | "bytes" | "coin" | "coins" | "strings" | "io";
 
 const DELEGATION: [number, string, Kind][] = [
   [1, "delegator_address", "string"],
@@ -110,7 +112,7 @@ export const KNOWN_MESSAGES: Readonly<Record<string, [number, string, Kind][]>> 
     [1, "delegator", "string"],
     [2, "validator", "string"],
     [3, "amount", "string"],
-    [4, "months", "uint"],
+    [4, "months", "uint32"],
   ],
   "/qorechain.stakingtier.v1.MsgUnlockEarly": [
     [1, "delegator", "string"],
@@ -120,7 +122,7 @@ export const KNOWN_MESSAGES: Readonly<Record<string, [number, string, Kind][]>> 
   "/qorechain.pqc.v1.MsgRegisterPQCKeyV2": [
     [1, "sender", "string"],
     [2, "public_key", "bytes"],
-    [3, "algorithm_id", "uint"],
+    [3, "algorithm_id", "uint32"],
     [4, "ecdsa_pubkey", "bytes"],
     [5, "key_type", "string"],
     [6, "proof_of_possession", "bytes"],
@@ -152,17 +154,21 @@ function unknownField(what: string, f: Field): never {
 
 function decodeCoin(bytes: Uint8Array): Coin {
   const coin: Coin = { denom: "", amount: "" };
-  for (const f of readFields(bytes)) {
+  for (const f of checkSingular(readFields(bytes), "Coin")) {
     if (f.num === 1) coin.denom = asString(f, "Coin");
     else if (f.num === 2) coin.amount = asString(f, "Coin");
     else unknownField("Coin", f);
+  }
+  // An empty amount is never read as zero.
+  if (!/^[0-9]+$/.test(coin.amount)) {
+    throw new CustodyKitError("MALFORMED_TX", `Coin: amount ${JSON.stringify(coin.amount)} is not a non-negative decimal integer`);
   }
   return coin;
 }
 
 function decodeIo(bytes: Uint8Array): { address: string; coins: Coin[] } {
   const io = { address: "", coins: [] as Coin[] };
-  for (const f of readFields(bytes)) {
+  for (const f of checkSingular(readFields(bytes), "Input/Output", [2])) {
     if (f.num === 1) io.address = asString(f, "Input/Output");
     else if (f.num === 2) io.coins.push(decodeCoin(asBytes(f, "Input/Output")));
     else unknownField("Input/Output", f);
@@ -176,6 +182,7 @@ function defaultFor(kind: Kind): unknown {
     case "bytes":
       return "";
     case "uint":
+    case "uint32":
       return "0";
     case "bool":
       return false;
@@ -192,7 +199,8 @@ export function decodeMessage(typeUrl: string, value: Uint8Array): DecodedMessag
   if (!layout) return { typeUrl, fields: null, value: toHex(value) };
   const fields: Record<string, unknown> = {};
   for (const [, name, kind] of layout) fields[name] = defaultFor(kind);
-  for (const f of readFields(value)) {
+  const repeated = layout.filter(([, , k]) => k === "coins" || k === "strings" || k === "io").map(([n]) => n);
+  for (const f of checkSingular(readFields(value), typeUrl, repeated)) {
     const spec = layout.find(([n]) => n === f.num);
     if (!spec) unknownField(typeUrl, f);
     const [, name, kind] = spec;
@@ -205,6 +213,9 @@ export function decodeMessage(typeUrl: string, value: Uint8Array): DecodedMessag
         break;
       case "uint":
         fields[name] = asUint(f, typeUrl).toString();
+        break;
+      case "uint32":
+        fields[name] = asUint32(f, typeUrl).toString();
         break;
       case "bool":
         fields[name] = asUint(f, typeUrl) !== 0n;
@@ -229,7 +240,7 @@ export function decodeMessage(typeUrl: string, value: Uint8Array): DecodedMessag
 function decodeAny(bytes: Uint8Array, what: string): { typeUrl: string; value: Uint8Array } {
   let typeUrl = "";
   let value: Uint8Array = new Uint8Array();
-  for (const f of readFields(bytes)) {
+  for (const f of checkSingular(readFields(bytes), what)) {
     if (f.num === 1) typeUrl = asString(f, what);
     else if (f.num === 2) value = asBytes(f, what);
     else unknownField(what, f);
@@ -239,8 +250,8 @@ function decodeAny(bytes: Uint8Array, what: string): { typeUrl: string; value: U
 
 function decodePqcLayer(bytes: Uint8Array): PqcLayerSummary {
   const out: PqcLayerSummary = { algorithmId: 0, signatureLength: 0, publicKeyLength: 0 };
-  for (const f of readFields(bytes)) {
-    if (f.num === 1) out.algorithmId = Number(asUint(f, "PQCHybridSignature"));
+  for (const f of checkSingular(readFields(bytes), "PQCHybridSignature")) {
+    if (f.num === 1) out.algorithmId = Number(asUint32(f, "PQCHybridSignature"));
     else if (f.num === 2) out.signatureLength = asBytes(f, "PQCHybridSignature").length;
     else if (f.num === 3) out.publicKeyLength = asBytes(f, "PQCHybridSignature").length;
     else unknownField("PQCHybridSignature", f);
@@ -255,21 +266,24 @@ const SINGLE_KEY_TYPES = new Set([
 
 function decodeSigner(bytes: Uint8Array): DecodedSigner {
   const s: DecodedSigner = { publicKeyType: null, publicKey: null, sequence: "0", signMode: null };
-  for (const f of readFields(bytes)) {
+  for (const f of checkSingular(readFields(bytes), "SignerInfo")) {
     if (f.num === 1) {
       const any = decodeAny(asBytes(f, "SignerInfo"), "SignerInfo.public_key");
       s.publicKeyType = any.typeUrl;
       if (SINGLE_KEY_TYPES.has(any.typeUrl)) {
-        for (const k of readFields(any.value)) {
+        for (const k of checkSingular(readFields(any.value), "PubKey")) {
           if (k.num === 1) s.publicKey = toHex(asBytes(k, "PubKey"));
           else unknownField("PubKey", k);
         }
       }
     } else if (f.num === 2) {
-      for (const m of readFields(asBytes(f, "ModeInfo"))) {
+      const modes = readFields(asBytes(f, "ModeInfo"));
+      // single (1) and multi (2) are one oneof: at most one of them.
+      if (modes.length > 1) throw new CustodyKitError("MALFORMED_TX", "ModeInfo: more than one sum field");
+      for (const m of modes) {
         if (m.num === 1) {
           s.signMode = 0;
-          for (const single of readFields(asBytes(m, "ModeInfo.Single"))) {
+          for (const single of checkSingular(readFields(asBytes(m, "ModeInfo.Single")), "ModeInfo.Single")) {
             if (single.num === 1) s.signMode = Number(asUint(single, "ModeInfo.Single"));
             else unknownField("ModeInfo.Single", single);
           }
@@ -289,7 +303,7 @@ export function decodeTx(txBytes: Uint8Array): DecodedTx {
   let bodyBytes: Uint8Array | undefined;
   let authInfoBytes: Uint8Array | undefined;
   let signatureCount = 0;
-  for (const f of readFields(txBytes)) {
+  for (const f of checkSingular(readFields(txBytes), "TxRaw", [3])) {
     if (f.num === 1) bodyBytes = asBytes(f, "TxRaw");
     else if (f.num === 2) authInfoBytes = asBytes(f, "TxRaw");
     else if (f.num === 3) {
@@ -316,7 +330,7 @@ export function decodeTx(txBytes: Uint8Array): DecodedTx {
     signatureCount,
   };
 
-  for (const f of readFields(bodyBytes)) {
+  for (const f of checkSingular(readFields(bodyBytes), "TxBody", [1, 1023, 2047])) {
     switch (f.num) {
       case 1: {
         const any = decodeAny(asBytes(f, "TxBody"), "TxBody.messages");
@@ -333,7 +347,7 @@ export function decodeTx(txBytes: Uint8Array): DecodedTx {
         tx.unordered = asUint(f, "TxBody") !== 0n;
         break;
       case 5:
-        for (const t of readFields(asBytes(f, "TxBody"))) {
+        for (const t of checkSingular(readFields(asBytes(f, "TxBody")), "Timestamp")) {
           if (t.num === 1) tx.timeoutTimestampSeconds = asUint(t, "Timestamp").toString();
           else if (t.num === 2) asUint(t, "Timestamp");
           else unknownField("Timestamp", t);
@@ -355,10 +369,10 @@ export function decodeTx(txBytes: Uint8Array): DecodedTx {
     }
   }
 
-  for (const f of readFields(authInfoBytes)) {
+  for (const f of checkSingular(readFields(authInfoBytes), "AuthInfo", [1])) {
     if (f.num === 1) tx.signers.push(decodeSigner(asBytes(f, "AuthInfo")));
     else if (f.num === 2) {
-      for (const g of readFields(asBytes(f, "AuthInfo"))) {
+      for (const g of checkSingular(readFields(asBytes(f, "AuthInfo")), "Fee", [1])) {
         if (g.num === 1) tx.fee.amount.push(decodeCoin(asBytes(g, "Fee")));
         else if (g.num === 2) tx.fee.gasLimit = asUint(g, "Fee").toString();
         else if (g.num === 3) tx.fee.payer = asString(g, "Fee");

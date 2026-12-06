@@ -3,6 +3,27 @@
 
 All notable changes are listed here.
 
+## [0.1.2] - Unreleased (proposed)
+
+### Changed
+
+- `decodeTx` in every language refuses with `MALFORMED_TX` a transaction in
+  which a field that is not repeated appears more than once, at every level
+  (TxRaw, TxBody, messages, Any, Coin, AuthInfo, Fee, SignerInfo, public key,
+  mode info, timestamp, ML-DSA-87 layer). Protobuf decoders disagree on which
+  occurrence wins, so the decoded view could differ from what the network
+  executes. A mode info with both `single` and `multi` is refused too.
+- A coin amount must be a non-empty string of decimal digits: an empty or
+  missing amount is `MALFORMED_TX`, never read as zero.
+- uint32 fields (`months`, `algorithm_id`, the ML-DSA-87 layer algorithm id)
+  refuse a varint above 2^32-1 instead of showing a value the network would
+  truncate.
+- `verifyTx` compares the signer's public key type exactly with the expected
+  key type: any other type URL, known or not, is `signerKey: "mismatch"`
+  instead of `absent`. `valid` also requires `SIGN_MODE_DIRECT`.
+- Test vectors add the malformed cases above and three validly signed
+  transactions `verifyTx` must not accept.
+
 ## [0.1.1] - 2026-11-12
 
 ### Changed

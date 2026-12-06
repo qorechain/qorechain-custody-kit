@@ -50,27 +50,48 @@ type VerifyTxResult struct {
 	Pq *PqResult `json:"pq"`
 }
 
+const signModeDirect = 1
+
+// publicKeyTypeURLs maps a classical key type to the only public key type URL
+// a transaction signed with it may record.
+var publicKeyTypeURLs = map[qoresign.ClassicalKeyType]string{
+	qoresign.Secp256k1:    "/cosmos.crypto.secp256k1.PubKey",
+	qoresign.EthSecp256k1: "/cosmos.evm.crypto.v1.ethsecp256k1.PubKey",
+}
+
+// signerKeyCheck compares the signer recorded in the transaction with the
+// expected key: the public key type must be exactly the one of keyType (any
+// other type, known or not, is a mismatch) and the key bytes must be equal.
+func signerKeyCheck(decoded DecodedTx, keyType qoresign.ClassicalKeyType, key []byte) string {
+	if len(decoded.Signers) != 1 {
+		return "mismatch"
+	}
+	s := decoded.Signers[0]
+	if s.PublicKeyType == nil {
+		return "absent"
+	}
+	want, ok := publicKeyTypeURLs[keyType]
+	if !ok || *s.PublicKeyType != want || s.PublicKey == nil || *s.PublicKey != ToHex(key) {
+		return "mismatch"
+	}
+	return "match"
+}
+
 // VerifyTx verifies a single-signer transaction. It returns an error on
-// malformed input, never on a bad signature.
+// malformed input, never on a bad signature. Valid also requires the signer
+// to use SIGN_MODE_DIRECT and to record exactly the expected key type.
 func VerifyTx(args VerifyTxArgs) (VerifyTxResult, error) {
 	decoded, err := DecodeTx(args.TxBytes)
 	if err != nil {
 		return VerifyTxResult{}, err
 	}
-	signerKey := "absent"
-	if len(decoded.Signers) == 1 && decoded.Signers[0].PublicKey != nil {
-		if *decoded.Signers[0].PublicKey == ToHex(args.ClassicalPublicKey) {
-			signerKey = "match"
-		} else {
-			signerKey = "mismatch"
-		}
-	} else if len(decoded.Signers) != 1 {
-		signerKey = "mismatch"
-	}
 	keyType := qoresign.ClassicalKeyType(args.ClassicalKeyType)
 	if keyType == "" {
 		keyType = qoresign.Secp256k1
 	}
+	signerKey := signerKeyCheck(decoded, keyType, args.ClassicalPublicKey)
+	direct := len(decoded.Signers) == 1 && decoded.Signers[0].SignMode != nil &&
+		*decoded.Signers[0].SignMode == signModeDirect
 	version := qoresign.SignBytesVersion(args.SignBytesVersion)
 	if version == "" {
 		version = qoresign.SignBytesV2
@@ -87,7 +108,7 @@ func VerifyTx(args VerifyTxArgs) (VerifyTxResult, error) {
 	if err != nil {
 		return VerifyTxResult{}, errorf(CodeInvalidArgument, "%v", err)
 	}
-	out := VerifyTxResult{Valid: r.Valid && signerKey != "mismatch", Classical: r.Classical, SignerKey: signerKey}
+	out := VerifyTxResult{Valid: r.Valid && signerKey != "mismatch" && direct, Classical: r.Classical, SignerKey: signerKey}
 	if r.Pq != nil {
 		pq := &PqResult{Valid: r.Pq.Valid}
 		if r.Pq.SignBytesVersion != "" {

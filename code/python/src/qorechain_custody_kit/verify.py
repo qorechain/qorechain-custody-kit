@@ -16,6 +16,14 @@ from .decode import decode_tx
 
 QORESIGN_REQUIREMENT = "qorechain-qoresign==0.1.1"
 
+_SIGN_MODE_DIRECT = 1
+
+# The only public key type URL a transaction signed with each classical key type may record.
+_PUBLIC_KEY_TYPE_URLS = {
+    "secp256k1": "/cosmos.crypto.secp256k1.PubKey",
+    "eth_secp256k1": "/cosmos.evm.crypto.v1.ethsecp256k1.PubKey",
+}
+
 
 def _qoresign() -> Any:
     try:
@@ -42,16 +50,25 @@ def verify_tx(
     ``eth_secp256k1`` (eth-native accounts). Omit ``pq_public_key`` to check
     the classical signature only. Returns ``{"valid", "classical",
     "signerKey", "pq"}`` with ``signerKey`` one of ``match``, ``absent``,
-    ``mismatch``. Raises on malformed input, never on a bad signature.
+    ``mismatch``. ``valid`` also requires SIGN_MODE_DIRECT and exactly the
+    expected public key type. Raises on malformed input, never on a bad
+    signature.
     """
     qs = _qoresign()
     decoded = decode_tx(tx_bytes)
     signers = decoded["signers"]
-    signer_key = "absent"
-    if len(signers) == 1 and signers[0]["publicKey"]:
-        signer_key = "match" if signers[0]["publicKey"] == bytes(classical_public_key).hex() else "mismatch"
-    elif len(signers) != 1:
-        signer_key = "mismatch"
+    signer = signers[0] if len(signers) == 1 else None
+    signer_key = "mismatch"
+    if signer is not None and signer["publicKeyType"] is None:
+        signer_key = "absent"
+    elif (
+        signer is not None
+        and signer["publicKeyType"] == _PUBLIC_KEY_TYPE_URLS.get(classical_key_type)
+        and signer["publicKey"] is not None
+        and signer["publicKey"] == bytes(classical_public_key).hex()
+    ):
+        signer_key = "match"
+    direct = signer is not None and signer["signMode"] == _SIGN_MODE_DIRECT
     key_type = qs.ClassicalKeyType.ETH_SECP256K1 if classical_key_type == "eth_secp256k1" else qs.ClassicalKeyType.SECP256K1
     version = {"v1": qs.VerifyVersion.V1, "v2": qs.VerifyVersion.V2, "either": qs.VerifyVersion.EITHER}[sign_bytes_version]
     r = qs.verify_hybrid_tx(
@@ -70,4 +87,4 @@ def verify_tx(
             "signBytesVersion": r.pq.sign_bytes_version.name.lower() if r.pq.sign_bytes_version is not None else None,
             "reason": r.pq.reason.name.lower() if r.pq.reason is not None else None,
         }
-    return {"valid": r.valid and signer_key != "mismatch", "classical": r.classical, "signerKey": signer_key, "pq": pq}
+    return {"valid": r.valid and signer_key != "mismatch" and direct, "classical": r.classical, "signerKey": signer_key, "pq": pq}

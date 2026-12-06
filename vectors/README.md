@@ -10,9 +10,9 @@ Every key is derived from the public BIP-39 test mnemonic (`abandon ... about`).
 | Field | Contents |
 |---|---|
 | `addresses.valid`, `addresses.invalid` | inputs to `validateAddress` with options, and the expected result or error code (one case per code) |
-| `transactions` | a hybrid-signed `MsgDelegate` from a `secp256k1` account and a hybrid-signed `MsgOpenEVMWindow` from an eth-native account: bytes, keys, the expected `decodeTx` output, and `verifyCases` (registered key, classical only, wrong ML-DSA-87 key, wrong account number, wrong chain id, wrong secp256k1 key) |
+| `transactions` | a hybrid-signed `MsgDelegate` from a `secp256k1` account and a hybrid-signed `MsgOpenEVMWindow` from an eth-native account: bytes, keys, the expected `decodeTx` output, and `verifyCases` (registered key, classical only, wrong ML-DSA-87 key, wrong account number, wrong chain id, wrong secp256k1 key, the right key under the other key type), plus three validly signed transactions `verifyTx` must not accept: a signer key under an unknown type, a secp256k1 key recorded as `eth_secp256k1`, and a sign mode other than `SIGN_MODE_DIRECT` |
 | `messages` | single messages (staking, staking tier, window with targets, window with every field 5 to 9 set, multi-send, an unknown type) and their expected decoding |
-| `malformed` | transactions `decodeTx` must refuse, with the error code |
+| `malformed` | transactions `decodeTx` must refuse, with the error code: among them a field that is not repeated appearing twice at each level (TxRaw, TxBody, messages, Any, Coin, AuthInfo, Fee, SignerInfo, public key, mode info, timestamp, ML-DSA-87 layer), empty or negative coin amounts, and uint32 fields above 2^32-1 |
 | `depositQueries`, `depositQueryErrors` | options of `buildDepositQuery` and the exact expected path, or the error code |
 | `deposits` | a `tx_response`, an address and the expected `extractDeposits` entries |
 | `moduleAccounts` | addresses of the fee collector, EVM and distribution module accounts (identical on both networks) |

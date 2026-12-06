@@ -22,7 +22,7 @@ import java.util.Set;
 public final class TxDecoder {
     public static final String PQC_HYBRID_TYPE_URL = "/qorechain.pqc.v1.PQCHybridSignature";
 
-    private enum Kind { STRING, UINT, BOOL, BYTES, COIN, COINS, STRINGS, IO }
+    private enum Kind { STRING, UINT, UINT32, BOOL, BYTES, COIN, COINS, STRINGS, IO }
 
     private record Spec(int num, String name, Kind kind) {}
 
@@ -62,7 +62,7 @@ public final class TxDecoder {
                     new Spec(1, "delegator", Kind.STRING),
                     new Spec(2, "validator", Kind.STRING),
                     new Spec(3, "amount", Kind.STRING),
-                    new Spec(4, "months", Kind.UINT))),
+                    new Spec(4, "months", Kind.UINT32))),
             Map.entry("/qorechain.stakingtier.v1.MsgUnlockEarly", List.of(
                     new Spec(1, "delegator", Kind.STRING),
                     new Spec(2, "lock_id", Kind.UINT))),
@@ -71,7 +71,7 @@ public final class TxDecoder {
             Map.entry("/qorechain.pqc.v1.MsgRegisterPQCKeyV2", List.of(
                     new Spec(1, "sender", Kind.STRING),
                     new Spec(2, "public_key", Kind.BYTES),
-                    new Spec(3, "algorithm_id", Kind.UINT),
+                    new Spec(3, "algorithm_id", Kind.UINT32),
                     new Spec(4, "ecdsa_pubkey", Kind.BYTES),
                     new Spec(5, "key_type", Kind.STRING),
                     new Spec(6, "proof_of_possession", Kind.BYTES))),
@@ -106,10 +106,15 @@ public final class TxDecoder {
     private static JsonObject decodeCoin(byte[] bytes) {
         String denom = "";
         String amount = "";
-        for (Proto.Field f : Proto.readFields(bytes)) {
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(bytes), "Coin")) {
             if (f.num() == 1) denom = Proto.asString(f, "Coin");
             else if (f.num() == 2) amount = Proto.asString(f, "Coin");
             else throw unknownField("Coin", f);
+        }
+        // An empty amount is never read as zero.
+        if (!amount.matches("[0-9]+")) {
+            throw new CustodyKitException(
+                    "MALFORMED_TX", "Coin: amount \"" + amount + "\" is not a non-negative decimal integer");
         }
         JsonObject c = new JsonObject();
         c.addProperty("denom", denom);
@@ -120,7 +125,7 @@ public final class TxDecoder {
     private static JsonObject decodeIo(byte[] bytes) {
         String address = "";
         JsonArray coins = new JsonArray();
-        for (Proto.Field f : Proto.readFields(bytes)) {
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(bytes), "Input/Output", 2)) {
             if (f.num() == 1) address = Proto.asString(f, "Input/Output");
             else if (f.num() == 2) coins.add(decodeCoin(Proto.asBytes(f, "Input/Output")));
             else throw unknownField("Input/Output", f);
@@ -134,7 +139,7 @@ public final class TxDecoder {
     private static JsonElement defaultFor(Kind kind) {
         return switch (kind) {
             case STRING, BYTES -> new JsonPrimitive("");
-            case UINT -> new JsonPrimitive("0");
+            case UINT, UINT32 -> new JsonPrimitive("0");
             case BOOL -> new JsonPrimitive(false);
             case COIN -> JsonNull.INSTANCE;
             default -> new JsonArray();
@@ -157,7 +162,11 @@ public final class TxDecoder {
         }
         JsonObject fields = new JsonObject();
         for (Spec s : layout) fields.add(s.name(), defaultFor(s.kind()));
-        for (Proto.Field f : Proto.readFields(value)) {
+        int[] repeated = layout.stream()
+                .filter(s -> s.kind() == Kind.COINS || s.kind() == Kind.STRINGS || s.kind() == Kind.IO)
+                .mapToInt(Spec::num)
+                .toArray();
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(value), typeUrl, repeated)) {
             Spec spec = null;
             for (Spec s : layout) {
                 if (s.num() == f.num()) spec = s;
@@ -167,6 +176,7 @@ public final class TxDecoder {
                 case STRING -> fields.addProperty(spec.name(), Proto.asString(f, typeUrl));
                 case BYTES -> fields.addProperty(spec.name(), Proto.toHex(Proto.asBytes(f, typeUrl)));
                 case UINT -> fields.addProperty(spec.name(), Proto.asUint(f, typeUrl));
+                case UINT32 -> fields.addProperty(spec.name(), Long.toString(Proto.asUint32(f, typeUrl)));
                 case BOOL -> fields.addProperty(spec.name(), Proto.asUintRaw(f, typeUrl) != 0);
                 case COIN -> fields.add(spec.name(), decodeCoin(Proto.asBytes(f, typeUrl)));
                 case COINS -> fields.getAsJsonArray(spec.name()).add(decodeCoin(Proto.asBytes(f, typeUrl)));
@@ -185,7 +195,7 @@ public final class TxDecoder {
     private static AnyMsg decodeAny(byte[] bytes, String what) {
         String typeUrl = "";
         byte[] value = new byte[0];
-        for (Proto.Field f : Proto.readFields(bytes)) {
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(bytes), what)) {
             if (f.num() == 1) typeUrl = Proto.asString(f, what);
             else if (f.num() == 2) value = Proto.asBytes(f, what);
             else throw unknownField(what, f);
@@ -197,8 +207,8 @@ public final class TxDecoder {
         long algorithmId = 0;
         int signatureLength = 0;
         int publicKeyLength = 0;
-        for (Proto.Field f : Proto.readFields(bytes)) {
-            if (f.num() == 1) algorithmId = Proto.asUintRaw(f, "PQCHybridSignature");
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(bytes), "PQCHybridSignature")) {
+            if (f.num() == 1) algorithmId = Proto.asUint32(f, "PQCHybridSignature");
             else if (f.num() == 2) signatureLength = Proto.asBytes(f, "PQCHybridSignature").length;
             else if (f.num() == 3) publicKeyLength = Proto.asBytes(f, "PQCHybridSignature").length;
             else throw unknownField("PQCHybridSignature", f);
@@ -215,21 +225,25 @@ public final class TxDecoder {
         JsonElement publicKey = JsonNull.INSTANCE;
         String sequence = "0";
         JsonElement signMode = JsonNull.INSTANCE;
-        for (Proto.Field f : Proto.readFields(bytes)) {
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(bytes), "SignerInfo")) {
             if (f.num() == 1) {
                 AnyMsg any = decodeAny(Proto.asBytes(f, "SignerInfo"), "SignerInfo.public_key");
                 publicKeyType = new JsonPrimitive(any.typeUrl());
                 if (SINGLE_KEY_TYPES.contains(any.typeUrl())) {
-                    for (Proto.Field k : Proto.readFields(any.value())) {
+                    for (Proto.Field k : Proto.checkSingular(Proto.readFields(any.value()), "PubKey")) {
                         if (k.num() == 1) publicKey = new JsonPrimitive(Proto.toHex(Proto.asBytes(k, "PubKey")));
                         else throw unknownField("PubKey", k);
                     }
                 }
             } else if (f.num() == 2) {
-                for (Proto.Field m : Proto.readFields(Proto.asBytes(f, "ModeInfo"))) {
+                List<Proto.Field> modes = Proto.readFields(Proto.asBytes(f, "ModeInfo"));
+                // single (1) and multi (2) are one oneof: at most one of them.
+                if (modes.size() > 1) throw new CustodyKitException("MALFORMED_TX", "ModeInfo: more than one sum field");
+                for (Proto.Field m : modes) {
                     if (m.num() == 1) {
                         long mode = 0;
-                        for (Proto.Field single : Proto.readFields(Proto.asBytes(m, "ModeInfo.Single"))) {
+                        for (Proto.Field single : Proto.checkSingular(
+                                Proto.readFields(Proto.asBytes(m, "ModeInfo.Single")), "ModeInfo.Single")) {
                             if (single.num() == 1) mode = Proto.asUintRaw(single, "ModeInfo.Single");
                             else throw unknownField("ModeInfo.Single", single);
                         }
@@ -271,7 +285,7 @@ public final class TxDecoder {
         byte[] bodyBytes = null;
         byte[] authInfoBytes = null;
         int signatureCount = 0;
-        for (Proto.Field f : Proto.readFields(txBytes)) {
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(txBytes), "TxRaw", 3)) {
             if (f.num() == 1) bodyBytes = Proto.asBytes(f, "TxRaw");
             else if (f.num() == 2) authInfoBytes = Proto.asBytes(f, "TxRaw");
             else if (f.num() == 3) {
@@ -294,7 +308,7 @@ public final class TxDecoder {
         JsonArray nonCritical = new JsonArray();
         JsonArray pqcLayers = new JsonArray();
 
-        for (Proto.Field f : Proto.readFields(bodyBytes)) {
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(bodyBytes), "TxBody", 1, 1023, 2047)) {
             switch (f.num()) {
                 case 1 -> {
                     AnyMsg any = decodeAny(Proto.asBytes(f, "TxBody"), "TxBody.messages");
@@ -304,7 +318,7 @@ public final class TxDecoder {
                 case 3 -> timeoutHeight = Proto.asUint(f, "TxBody");
                 case 4 -> unordered = Proto.asUintRaw(f, "TxBody") != 0;
                 case 5 -> {
-                    for (Proto.Field t : Proto.readFields(Proto.asBytes(f, "TxBody"))) {
+                    for (Proto.Field t : Proto.checkSingular(Proto.readFields(Proto.asBytes(f, "TxBody")), "Timestamp")) {
                         if (t.num() == 1) timeoutTimestampSeconds = Proto.asUint(t, "Timestamp");
                         else if (t.num() == 2) Proto.asUint(t, "Timestamp");
                         else throw unknownField("Timestamp", t);
@@ -326,11 +340,11 @@ public final class TxDecoder {
         String gasLimit = "0";
         String payer = "";
         String granter = "";
-        for (Proto.Field f : Proto.readFields(authInfoBytes)) {
+        for (Proto.Field f : Proto.checkSingular(Proto.readFields(authInfoBytes), "AuthInfo", 1)) {
             if (f.num() == 1) {
                 signers.add(decodeSigner(Proto.asBytes(f, "AuthInfo")));
             } else if (f.num() == 2) {
-                for (Proto.Field g : Proto.readFields(Proto.asBytes(f, "AuthInfo"))) {
+                for (Proto.Field g : Proto.checkSingular(Proto.readFields(Proto.asBytes(f, "AuthInfo")), "Fee", 1)) {
                     if (g.num() == 1) feeAmount.add(decodeCoin(Proto.asBytes(g, "Fee")));
                     else if (g.num() == 2) gasLimit = Proto.asUint(g, "Fee");
                     else if (g.num() == 3) payer = Proto.asString(g, "Fee");

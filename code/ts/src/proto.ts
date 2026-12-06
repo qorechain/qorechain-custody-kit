@@ -80,6 +80,22 @@ export function readFields(buf: Uint8Array): Field[] {
   return out;
 }
 
+/**
+ * Refuse a message in which a field that is not repeated appears more than once.
+ * Protobuf decoders disagree on such input (the last occurrence wins, embedded
+ * messages merge, some custom types keep the first value), so the kit fails
+ * closed instead of guessing what the chain will see.
+ */
+export function checkSingular(fields: Field[], what: string, repeated: readonly number[] = []): Field[] {
+  const seen = new Set<number>();
+  for (const f of fields) {
+    if (repeated.includes(f.num)) continue;
+    if (seen.has(f.num)) malformed(`${what}: field ${f.num} appears more than once`);
+    seen.add(f.num);
+  }
+  return fields;
+}
+
 export function expectWire(f: Field, wire: number, what: string): void {
   if (f.wire !== wire) malformed(`${what}: field ${f.num} has wire type ${f.wire}, expected ${wire}`);
 }
@@ -103,6 +119,13 @@ export function asBytes(f: Field, what: string): Uint8Array {
 export function asUint(f: Field, what: string): bigint {
   expectWire(f, WIRE_VARINT, what);
   return f.int!;
+}
+
+/** A uint32 field. A varint above 2^32-1 is refused: the chain would keep only its low 32 bits. */
+export function asUint32(f: Field, what: string): bigint {
+  const v = asUint(f, what);
+  if (v > 0xffffffffn) malformed(`${what}: field ${f.num} does not fit in 32 bits`);
+  return v;
 }
 
 export function toHex(b: Uint8Array): string {

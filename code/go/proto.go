@@ -103,6 +103,31 @@ func readFields(buf []byte) ([]field, error) {
 	return out, nil
 }
 
+// checkSingular refuses a message in which a field that is not repeated
+// appears more than once. Protobuf decoders disagree on such input (the last
+// occurrence wins, embedded messages merge, some custom types keep the first
+// value), so the kit fails closed instead of guessing what the chain will see.
+func checkSingular(fs []field, what string, repeated ...uint64) error {
+	seen := map[uint64]bool{}
+	for _, f := range fs {
+		isRepeated := false
+		for _, r := range repeated {
+			if f.num == r {
+				isRepeated = true
+				break
+			}
+		}
+		if isRepeated {
+			continue
+		}
+		if seen[f.num] {
+			return malformed("%s: field %d appears more than once", what, f.num)
+		}
+		seen[f.num] = true
+	}
+	return nil
+}
+
 func expectWire(f field, wire int, what string) error {
 	if f.wire != wire {
 		return malformed("%s: field %d has wire type %d, expected %d", what, f.num, f.wire, wire)
@@ -132,6 +157,19 @@ func asUint(f field, what string) (uint64, error) {
 		return 0, err
 	}
 	return f.int, nil
+}
+
+// asUint32 reads a uint32 field. A varint above 2^32-1 is refused: the chain
+// would truncate it to its low 32 bits.
+func asUint32(f field, what string) (uint64, error) {
+	v, err := asUint(f, what)
+	if err != nil {
+		return 0, err
+	}
+	if v > 0xffffffff {
+		return 0, malformed("%s: field %d does not fit in 32 bits", what, f.num)
+	}
+	return v, nil
 }
 
 // ToHex is lowercase hex.

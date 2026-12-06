@@ -5,7 +5,7 @@ It refuses truncated input, overlong varints and the group wire types.
 """
 
 import re
-from typing import List, NamedTuple, Optional
+from typing import List, NamedTuple, Optional, Sequence
 
 from .errors import MALFORMED_TX, CustodyKitError
 
@@ -73,6 +73,23 @@ def read_fields(buf: bytes) -> List[Field]:
     return out
 
 
+def check_singular(fields: List[Field], what: str, repeated: Sequence[int] = ()) -> List[Field]:
+    """Refuse a message in which a field that is not repeated appears more than once.
+
+    Protobuf decoders disagree on such input (the last occurrence wins,
+    embedded messages merge, some custom types keep the first value), so the
+    kit fails closed instead of guessing what the chain will see.
+    """
+    seen = set()
+    for f in fields:
+        if f.num in repeated:
+            continue
+        if f.num in seen:
+            raise _malformed(f"{what}: field {f.num} appears more than once")
+        seen.add(f.num)
+    return fields
+
+
 def expect_wire(f: Field, wire: int, what: str) -> None:
     if f.wire != wire:
         raise _malformed(f"{what}: field {f.num} has wire type {f.wire}, expected {wire}")
@@ -94,6 +111,14 @@ def as_bytes(f: Field, what: str) -> bytes:
 def as_uint(f: Field, what: str) -> int:
     expect_wire(f, WIRE_VARINT, what)
     return f.int_value  # type: ignore[return-value]
+
+
+def as_uint32(f: Field, what: str) -> int:
+    """A uint32 field. A varint above 2^32-1 is refused: the chain would keep only its low 32 bits."""
+    v = as_uint(f, what)
+    if v > 0xFFFFFFFF:
+        raise _malformed(f"{what}: field {f.num} does not fit in 32 bits")
+    return v
 
 
 def from_hex(text: str) -> bytes:

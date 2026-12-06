@@ -67,7 +67,7 @@ QoreSign builds the whole message (`buildRegisterPqKeyMessage`). Check `GET /qor
 
 ### Verifying before broadcast
 
-`verifyTx` in [`code/`](../code) checks a signed transaction the way the network does: the secp256k1 signature over the `SignDoc`, the ML-DSA-87 layer against the key registered for the account, and that the public key in `AuthInfo` is the one you expect. Run it on the output of your signer before anything is broadcast.
+`verifyTx` in [`code/`](../code) checks a signed transaction the way the network does: the secp256k1 signature over the `SignDoc`, the ML-DSA-87 layer against the key registered for the account, and that the public key in `AuthInfo` is the one you expect, recorded under exactly the type URL of your key type (any other type, known or not, is a `mismatch`). `valid` also requires `SIGN_MODE_DIRECT`. Run it on the output of your signer before anything is broadcast.
 
 ## EVM lane
 

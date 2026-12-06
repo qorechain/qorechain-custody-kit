@@ -82,6 +82,25 @@ final class Proto {
         return out;
     }
 
+    /**
+     * Refuse a message in which a field that is not repeated appears more than once. Protobuf
+     * decoders disagree on such input (the last occurrence wins, embedded messages merge, some
+     * custom types keep the first value), so the kit fails closed instead of guessing what the
+     * chain will see.
+     */
+    static List<Field> checkSingular(List<Field> fields, String what, int... repeated) {
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (Field f : fields) {
+            boolean isRepeated = false;
+            for (int r : repeated) {
+                if (f.num() == r) isRepeated = true;
+            }
+            if (isRepeated) continue;
+            if (!seen.add(f.num())) throw malformed(what + ": field " + f.num() + " appears more than once");
+        }
+        return fields;
+    }
+
     static void expectWire(Field f, int wire, String what) {
         if (f.wire() != wire) {
             throw malformed(what + ": field " + f.num() + " has wire type " + f.wire() + ", expected " + wire);
@@ -116,6 +135,15 @@ final class Proto {
     static long asUintRaw(Field f, String what) {
         expectWire(f, WIRE_VARINT, what);
         return f.value();
+    }
+
+    /** A uint32 field. A varint above 2^32-1 is refused: the chain would keep only its low 32 bits. */
+    static long asUint32(Field f, String what) {
+        long v = asUintRaw(f, what);
+        if (Long.compareUnsigned(v, 0xffffffffL) > 0) {
+            throw malformed(what + ": field " + f.num() + " does not fit in 32 bits");
+        }
+        return v;
     }
 
     static String toHex(byte[] b) {

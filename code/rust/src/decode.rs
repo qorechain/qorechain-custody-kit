@@ -9,7 +9,10 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use crate::errors::{Error, Result};
-use crate::proto::{as_bytes, as_string, as_uint, expect_wire, read_fields, Field, WIRE_LEN};
+use crate::proto::{
+    as_bytes, as_string, as_uint, as_uint32, check_singular, expect_wire, read_fields, Field,
+    WIRE_LEN,
+};
 
 pub const PQC_HYBRID_TYPE_URL: &str = "/qorechain.pqc.v1.PQCHybridSignature";
 
@@ -80,6 +83,7 @@ pub struct DecodedTx {
 enum Kind {
     Str,
     Uint,
+    Uint32,
     Bool,
     Bytes,
     Coin,
@@ -150,7 +154,7 @@ const KNOWN_MESSAGES: &[(&str, Layout)] = &[
             (1, "delegator", Kind::Str),
             (2, "validator", Kind::Str),
             (3, "amount", Kind::Str),
-            (4, "months", Kind::Uint),
+            (4, "months", Kind::Uint32),
         ],
     ),
     (
@@ -166,7 +170,7 @@ const KNOWN_MESSAGES: &[(&str, Layout)] = &[
         &[
             (1, "sender", Kind::Str),
             (2, "public_key", Kind::Bytes),
-            (3, "algorithm_id", Kind::Uint),
+            (3, "algorithm_id", Kind::Uint32),
             (4, "ecdsa_pubkey", Kind::Bytes),
             (5, "key_type", Kind::Str),
             (6, "proof_of_possession", Kind::Bytes),
@@ -219,12 +223,19 @@ fn decode_coin(bytes: &[u8]) -> Result<Coin> {
         denom: String::new(),
         amount: String::new(),
     };
-    for f in read_fields(bytes)? {
+    for f in check_singular(read_fields(bytes)?, "Coin", &[])? {
         match f.num {
             1 => coin.denom = as_string(&f, "Coin")?,
             2 => coin.amount = as_string(&f, "Coin")?,
             _ => return unknown_field("Coin", &f),
         }
+    }
+    // An empty amount is never read as zero.
+    if coin.amount.is_empty() || !coin.amount.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Error::MalformedTx(format!(
+            "Coin: amount {:?} is not a non-negative decimal integer",
+            coin.amount
+        )));
     }
     Ok(coin)
 }
@@ -236,7 +247,7 @@ fn coin_value(c: Coin) -> Value {
 fn decode_io(bytes: &[u8]) -> Result<Value> {
     let mut address = String::new();
     let mut coins = Vec::new();
-    for f in read_fields(bytes)? {
+    for f in check_singular(read_fields(bytes)?, "Input/Output", &[2])? {
         match f.num {
             1 => address = as_string(&f, "Input/Output")?,
             2 => coins.push(coin_value(decode_coin(as_bytes(&f, "Input/Output")?)?)),
@@ -249,7 +260,7 @@ fn decode_io(bytes: &[u8]) -> Result<Value> {
 fn default_for(kind: Kind) -> Value {
     match kind {
         Kind::Str | Kind::Bytes => Value::String(String::new()),
-        Kind::Uint => Value::String("0".into()),
+        Kind::Uint | Kind::Uint32 => Value::String("0".into()),
         Kind::Bool => Value::Bool(false),
         Kind::Coin => Value::Null,
         Kind::Coins | Kind::Strings | Kind::Io => Value::Array(Vec::new()),
@@ -275,7 +286,12 @@ pub fn decode_message(type_url: &str, value: &[u8]) -> Result<DecodedMessage> {
     for (_, name, kind) in layout.iter() {
         fields.insert((*name).to_string(), default_for(*kind));
     }
-    for f in read_fields(value)? {
+    let repeated: Vec<u64> = layout
+        .iter()
+        .filter(|(_, _, k)| matches!(k, Kind::Coins | Kind::Strings | Kind::Io))
+        .map(|(n, _, _)| *n)
+        .collect();
+    for f in check_singular(read_fields(value)?, type_url, &repeated)? {
         let Some((_, name, kind)) = layout.iter().find(|(n, _, _)| *n == f.num) else {
             return unknown_field(type_url, &f);
         };
@@ -294,6 +310,12 @@ pub fn decode_message(type_url: &str, value: &[u8]) -> Result<DecodedMessage> {
                 fields.insert(
                     name.into(),
                     Value::String(as_uint(&f, type_url)?.to_string()),
+                );
+            }
+            Kind::Uint32 => {
+                fields.insert(
+                    name.into(),
+                    Value::String(as_uint32(&f, type_url)?.to_string()),
                 );
             }
             Kind::Bool => {
@@ -324,7 +346,7 @@ pub fn decode_message(type_url: &str, value: &[u8]) -> Result<DecodedMessage> {
 fn decode_any<'a>(bytes: &'a [u8], what: &str) -> Result<(String, &'a [u8])> {
     let mut type_url = String::new();
     let mut value: &[u8] = &[];
-    for f in read_fields(bytes)? {
+    for f in check_singular(read_fields(bytes)?, what, &[])? {
         match f.num {
             1 => type_url = as_string(&f, what)?,
             2 => value = as_bytes(&f, what)?,
@@ -340,9 +362,9 @@ fn decode_pqc_layer(bytes: &[u8]) -> Result<PqcLayerSummary> {
         signature_length: 0,
         public_key_length: 0,
     };
-    for f in read_fields(bytes)? {
+    for f in check_singular(read_fields(bytes)?, "PQCHybridSignature", &[])? {
         match f.num {
-            1 => out.algorithm_id = as_uint(&f, "PQCHybridSignature")?,
+            1 => out.algorithm_id = as_uint32(&f, "PQCHybridSignature")?,
             2 => out.signature_length = as_bytes(&f, "PQCHybridSignature")?.len(),
             3 => out.public_key_length = as_bytes(&f, "PQCHybridSignature")?.len(),
             _ => return unknown_field("PQCHybridSignature", &f),
@@ -363,13 +385,13 @@ fn decode_signer(bytes: &[u8]) -> Result<DecodedSigner> {
         sequence: "0".into(),
         sign_mode: None,
     };
-    for f in read_fields(bytes)? {
+    for f in check_singular(read_fields(bytes)?, "SignerInfo", &[])? {
         match f.num {
             1 => {
                 let (type_url, value) =
                     decode_any(as_bytes(&f, "SignerInfo")?, "SignerInfo.public_key")?;
                 if SINGLE_KEY_TYPES.contains(&type_url.as_str()) {
-                    for k in read_fields(value)? {
+                    for k in check_singular(read_fields(value)?, "PubKey", &[])? {
                         match k.num {
                             1 => s.public_key = Some(hex::encode(as_bytes(&k, "PubKey")?)),
                             _ => return unknown_field("PubKey", &k),
@@ -379,11 +401,23 @@ fn decode_signer(bytes: &[u8]) -> Result<DecodedSigner> {
                 s.public_key_type = Some(type_url);
             }
             2 => {
-                for m in read_fields(as_bytes(&f, "ModeInfo")?)? {
+                let modes = read_fields(as_bytes(&f, "ModeInfo")?)?;
+                // single (1) and multi (2) are one oneof: at most one of them.
+                if modes.len() > 1 {
+                    return Err(Error::MalformedTx(
+                        "ModeInfo: more than one sum field".into(),
+                    ));
+                }
+                for m in modes {
                     match m.num {
                         1 => {
                             s.sign_mode = Some(0);
-                            for single in read_fields(as_bytes(&m, "ModeInfo.Single")?)? {
+                            let singles = check_singular(
+                                read_fields(as_bytes(&m, "ModeInfo.Single")?)?,
+                                "ModeInfo.Single",
+                                &[],
+                            )?;
+                            for single in singles {
                                 match single.num {
                                     1 => s.sign_mode = Some(as_uint(&single, "ModeInfo.Single")?),
                                     _ => return unknown_field("ModeInfo.Single", &single),
@@ -410,7 +444,7 @@ pub fn decode_tx(tx_bytes: &[u8]) -> Result<DecodedTx> {
     let mut body_bytes: Option<&[u8]> = None;
     let mut auth_info_bytes: Option<&[u8]> = None;
     let mut signature_count = 0;
-    for f in read_fields(tx_bytes)? {
+    for f in check_singular(read_fields(tx_bytes)?, "TxRaw", &[3])? {
         match f.num {
             1 => body_bytes = Some(as_bytes(&f, "TxRaw")?),
             2 => auth_info_bytes = Some(as_bytes(&f, "TxRaw")?),
@@ -447,7 +481,7 @@ pub fn decode_tx(tx_bytes: &[u8]) -> Result<DecodedTx> {
         signature_count,
     };
 
-    for f in read_fields(body_bytes)? {
+    for f in check_singular(read_fields(body_bytes)?, "TxBody", &[1, 1023, 2047])? {
         match f.num {
             1 => {
                 let (type_url, value) = decode_any(as_bytes(&f, "TxBody")?, "TxBody.messages")?;
@@ -457,7 +491,7 @@ pub fn decode_tx(tx_bytes: &[u8]) -> Result<DecodedTx> {
             3 => tx.timeout_height = as_uint(&f, "TxBody")?.to_string(),
             4 => tx.unordered = as_uint(&f, "TxBody")? != 0,
             5 => {
-                for t in read_fields(as_bytes(&f, "TxBody")?)? {
+                for t in check_singular(read_fields(as_bytes(&f, "TxBody")?)?, "Timestamp", &[])? {
                     match t.num {
                         1 => tx.timeout_timestamp_seconds = as_uint(&t, "Timestamp")?.to_string(),
                         2 => {
@@ -486,11 +520,11 @@ pub fn decode_tx(tx_bytes: &[u8]) -> Result<DecodedTx> {
         }
     }
 
-    for f in read_fields(auth_info_bytes)? {
+    for f in check_singular(read_fields(auth_info_bytes)?, "AuthInfo", &[1])? {
         match f.num {
             1 => tx.signers.push(decode_signer(as_bytes(&f, "AuthInfo")?)?),
             2 => {
-                for g in read_fields(as_bytes(&f, "AuthInfo")?)? {
+                for g in check_singular(read_fields(as_bytes(&f, "AuthInfo")?)?, "Fee", &[1])? {
                     match g.num {
                         1 => tx.fee.amount.push(decode_coin(as_bytes(&g, "Fee")?)?),
                         2 => tx.fee.gas_limit = as_uint(&g, "Fee")?.to_string(),

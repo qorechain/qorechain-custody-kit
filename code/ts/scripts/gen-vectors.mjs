@@ -46,9 +46,9 @@ const any = (typeUrl, value) => cat(str(1, typeUrl), lenField(2, value));
 function txBody(messages, memo) {
   return cat(...messages.map((m) => lenField(1, any(m.typeUrl, m.value))), str(2, memo));
 }
-function authInfo({ pubkeyType, pubkey, sequence, feeAmount, gasLimit }) {
+function authInfo({ pubkeyType, pubkey, sequence, feeAmount, gasLimit, signMode = 1 }) {
   const pkAny = any(pubkeyType, lenField(1, pubkey));
-  const modeInfo = lenField(1, uint(1, 1)); // single { mode: SIGN_MODE_DIRECT }
+  const modeInfo = lenField(1, uint(1, signMode)); // single { mode: 1 = SIGN_MODE_DIRECT }
   const signerInfo = cat(lenField(1, pkAny), lenField(2, modeInfo), uint(3, sequence));
   const fee = cat(lenField(1, coin("uqor", feeAmount)), uint(2, gasLimit));
   return cat(lenField(1, signerInfo), lenField(2, fee));
@@ -192,9 +192,10 @@ const msgOpenWindow = (w) =>
     ...w.ibc_receivers.map((t) => str(9, t)),
   );
 
-function signedTx({ name, key, keyType, pubkeyType, pqKey, accountNumber, sequence, message, memo, fields, fee, gas }) {
+function signedTx({ name, key, keyType, pubkeyType, pqKey, accountNumber, sequence, message, memo, fields, fee, gas, signMode = 1, verifyCases }) {
   const bodyBytes = txBody([message], memo);
-  const authInfoBytes = authInfo({ pubkeyType, pubkey: key.publicKey, sequence, feeAmount: fee, gasLimit: gas });
+  const authInfoBytes = authInfo({ pubkeyType, pubkey: key.publicKey, sequence, feeAmount: fee, gasLimit: gas, signMode });
+  const singleKey = ["/cosmos.crypto.secp256k1.PubKey", "/cosmos.evm.crypto.v1.ethsecp256k1.PubKey"].includes(pubkeyType);
   const signed = qs.signHybrid({
     chainId: CHAIN_ID,
     accountNumber,
@@ -223,11 +224,11 @@ function signedTx({ name, key, keyType, pubkeyType, pqKey, accountNumber, sequen
       extensionOptions: ["/qorechain.pqc.v1.PQCHybridSignature"],
       nonCriticalExtensionOptions: [],
       pqcLayers: [{ algorithmId: 1, signatureLength: 4627, publicKeyLength: 0 }],
-      signers: [{ publicKeyType: pubkeyType, publicKey: hex(key.publicKey), sequence: String(sequence), signMode: 1 }],
+      signers: [{ publicKeyType: pubkeyType, publicKey: singleKey ? hex(key.publicKey) : null, sequence: String(sequence), signMode }],
       fee: { amount: [{ denom: "uqor", amount: fee }], gasLimit: String(gas), payer: "", granter: "" },
       signatureCount: 1,
     },
-    verifyCases: [
+    verifyCases: verifyCases ?? [
       { description: "registered key, v2", expected: ok },
       { description: "classical signature only", omitPqPublicKey: true, expected: { valid: true, classical: true, signerKey: "match", pq: null } },
       {
@@ -249,6 +250,11 @@ function signedTx({ name, key, keyType, pubkeyType, pqKey, accountNumber, sequen
         description: "a different classical key",
         classicalPublicKey: hex((key === classical ? eth : classical).publicKey),
         classicalKeyType: key === classical ? "eth_secp256k1" : "secp256k1",
+        expected: { ...ok, valid: false, classical: false, signerKey: "mismatch" },
+      },
+      {
+        description: "the right key bytes under the other key type",
+        classicalKeyType: keyType === "secp256k1" ? "eth_secp256k1" : "secp256k1",
         expected: { ...ok, valid: false, classical: false, signerKey: "mismatch" },
       },
     ],
@@ -304,6 +310,41 @@ const transactions = [
     gas: 400000,
   }),
 ];
+
+// Transactions whose signatures are valid but whose signer info must not pass
+// verifyTx: verifyTx needs SIGN_MODE_DIRECT and exactly the expected key type.
+const pqOk = { valid: true, signBytesVersion: "v2", reason: null };
+const delegateLike = (over) => ({
+  key: classical,
+  keyType: "secp256k1",
+  pubkeyType: "/cosmos.crypto.secp256k1.PubKey",
+  pqKey: pq,
+  accountNumber: 7,
+  sequence: 6,
+  message: { typeUrl: "/cosmos.staking.v1beta1.MsgDelegate", value: msgDelegate(addr.bech32, valoper, "1000000") },
+  memo: "",
+  fields: delegateFields,
+  fee: "40000",
+  gas: 400000,
+  ...over,
+});
+transactions.push(
+  signedTx(delegateLike({
+    name: "signer key under an unknown type",
+    pubkeyType: "/qorechain.example.v1.PubKey",
+    verifyCases: [{ description: "unknown key type is a mismatch", expected: { valid: false, classical: true, signerKey: "mismatch", pq: pqOk } }],
+  })),
+  signedTx(delegateLike({
+    name: "secp256k1 key recorded as eth_secp256k1",
+    pubkeyType: "/cosmos.evm.crypto.v1.ethsecp256k1.PubKey",
+    verifyCases: [{ description: "key type differs from the signing key", expected: { valid: false, classical: true, signerKey: "mismatch", pq: pqOk } }],
+  })),
+  signedTx(delegateLike({
+    name: "sign mode legacy amino json",
+    signMode: 127,
+    verifyCases: [{ description: "only SIGN_MODE_DIRECT is accepted", expected: { valid: false, classical: true, signerKey: "match", pq: pqOk } }],
+  })),
+);
 
 // ---- single messages ---------------------------------------------------------
 const io = (address, coins) => cat(str(1, address), ...coins.map(([d, a]) => lenField(2, coin(d, a))));
@@ -417,6 +458,60 @@ const malformed = [
   { name: "overlong varint", txBytes: hex(cat(lenField(1, sendBody(new Uint8Array())), lenField(2, smallAuth), tag(4, 0), Uint8Array.from(Array(10).fill(0xff)), Uint8Array.from([0x01]))), error: "MALFORMED_TX" },
   { name: "invalid UTF-8 memo", txBytes: hex(rawTx(cat(sendBody(new Uint8Array()), lenField(2, Uint8Array.from([0xc3, 0x28]))), smallAuth)), error: "MALFORMED_TX" },
 ];
+
+// A field that is not repeated may appear at most once, at every level:
+// decoders disagree on which occurrence wins, so the kit refuses the input.
+const empty = new Uint8Array();
+const oneMsg = (typeUrl, value) => txBody([{ typeUrl, value }], "");
+const pkAnyOf = (inner) => lenField(1, inner);
+const signerAuth = (signerInfo) => cat(lenField(1, signerInfo), lenField(2, cat(lenField(1, coin("uqor", "1")), uint(2, 1))));
+const pkAny = any("/cosmos.crypto.secp256k1.PubKey", lenField(1, classical.publicKey));
+const direct = lenField(1, uint(1, 1));
+const authWithFee = (fee) => cat(lenField(1, cat(pkAnyOf(pkAny), lenField(2, direct))), lenField(2, fee));
+const pqcExt = (layer) => lenField(1023, any("/qorechain.pqc.v1.PQCHybridSignature", layer));
+const lockMsg = (months) => cat(str(1, addr.bech32), str(2, valoper), str(3, "1000"), uint(4, months));
+const singular = [
+  ["coin amount repeated, the second empty", rawTx(sendBody(lenField(3, cat(str(1, "uqor"), str(2, "1000000"), lenField(2, empty)))), smallAuth)],
+  ["coin denom repeated", rawTx(sendBody(lenField(3, cat(str(1, "uqor"), str(1, "uatom"), str(2, "5")))), smallAuth)],
+  ["message coin field repeated", rawTx(oneMsg("/cosmos.staking.v1beta1.MsgDelegate", cat(msgDelegate(addr.bech32, valoper, "1000000"), lenField(3, coin("uqor", "1")))), smallAuth)],
+  ["message string field repeated", rawTx(sendBody(str(2, addr.bech32)), smallAuth)],
+  ["message uint field repeated", rawTx(oneMsg("/qorechain.stakingtier.v1.MsgUnlockEarly", cat(str(1, addr.bech32), uint(2, 1), uint(2, 2))), smallAuth)],
+  ["multi-send input address repeated", rawTx(oneMsg("/cosmos.bank.v1beta1.MsgMultiSend", lenField(1, cat(str(1, addr.bech32), str(1, ethAddr.bech32), lenField(2, coin("uqor", "1"))))), smallAuth)],
+  ["message Any type_url repeated", rawTx(lenField(1, cat(str(1, "/cosmos.bank.v1beta1.MsgSend"), str(1, "/cosmos.bank.v1beta1.MsgSend"), lenField(2, str(1, addr.bech32)))), smallAuth)],
+  ["message Any value repeated", rawTx(lenField(1, cat(str(1, "/cosmos.bank.v1beta1.MsgSend"), lenField(2, str(1, addr.bech32)), lenField(2, str(2, ethAddr.bech32)))), smallAuth)],
+  ["memo repeated", rawTx(cat(sendBody(empty), str(2, "a"), str(2, "b")), smallAuth)],
+  ["timeout height repeated", rawTx(cat(sendBody(empty), uint(3, 10), uint(3, 20)), smallAuth)],
+  ["timeout timestamp seconds repeated", rawTx(cat(sendBody(empty), lenField(5, cat(uint(1, 10), uint(1, 20)))), smallAuth)],
+  ["PQC layer field repeated", rawTx(cat(sendBody(empty), pqcExt(cat(uint(1, 1), uint(1, 2)))), smallAuth)],
+  ["body_bytes repeated", cat(lenField(1, sendBody(empty)), lenField(1, sendBody(empty)), lenField(2, smallAuth), lenField(3, new Uint8Array(64)))],
+  ["auth_info_bytes repeated", cat(lenField(1, sendBody(empty)), lenField(2, smallAuth), lenField(2, smallAuth), lenField(3, new Uint8Array(64)))],
+  ["fee repeated", rawTx(sendBody(empty), cat(smallAuth, lenField(2, cat(lenField(1, coin("uqor", "9")), uint(2, 9)))))],
+  ["fee gas limit repeated", rawTx(sendBody(empty), authWithFee(cat(lenField(1, coin("uqor", "1")), uint(2, 1), uint(2, 2))))],
+  ["fee payer repeated", rawTx(sendBody(empty), authWithFee(cat(lenField(1, coin("uqor", "1")), uint(2, 1), str(3, addr.bech32), str(3, ethAddr.bech32))))],
+  ["signer sequence repeated", rawTx(sendBody(empty), signerAuth(cat(pkAnyOf(pkAny), lenField(2, direct), uint(3, 1), uint(3, 2))))],
+  ["signer public key repeated", rawTx(sendBody(empty), signerAuth(cat(pkAnyOf(pkAny), pkAnyOf(pkAny), lenField(2, direct))))],
+  ["public key type_url repeated", rawTx(sendBody(empty), signerAuth(cat(pkAnyOf(cat(str(1, "/qorechain.example.v1.PubKey"), str(1, "/cosmos.crypto.secp256k1.PubKey"), lenField(2, lenField(1, classical.publicKey)))), lenField(2, direct))))],
+  ["public key bytes repeated", rawTx(sendBody(empty), signerAuth(cat(pkAnyOf(any("/cosmos.crypto.secp256k1.PubKey", cat(lenField(1, classical.publicKey), lenField(1, eth.publicKey)))), lenField(2, direct))))],
+  ["mode info repeated", rawTx(sendBody(empty), signerAuth(cat(pkAnyOf(pkAny), lenField(2, direct), lenField(2, direct))))],
+  ["mode info single and multi", rawTx(sendBody(empty), signerAuth(cat(pkAnyOf(pkAny), lenField(2, cat(lenField(1, uint(1, 1)), lenField(2, empty))))))],
+  ["sign mode repeated", rawTx(sendBody(empty), signerAuth(cat(pkAnyOf(pkAny), lenField(2, lenField(1, cat(uint(1, 127), uint(1, 1)))))))],
+];
+for (const [name, bytes] of singular) malformed.push({ name, txBytes: hex(bytes), error: "MALFORMED_TX" });
+
+// Amounts are decimal digits: an empty amount is never read as zero.
+malformed.push(
+  { name: "coin amount empty", txBytes: hex(rawTx(sendBody(lenField(3, cat(str(1, "uqor"), lenField(2, empty)))), smallAuth)), error: "MALFORMED_TX" },
+  { name: "coin amount absent", txBytes: hex(rawTx(sendBody(lenField(3, str(1, "uqor"))), smallAuth)), error: "MALFORMED_TX" },
+  { name: "coin amount negative", txBytes: hex(rawTx(sendBody(lenField(3, coin("uqor", "-5"))), smallAuth)), error: "MALFORMED_TX" },
+  { name: "fee amount empty", txBytes: hex(rawTx(sendBody(empty), authWithFee(cat(lenField(1, str(1, "uqor")), uint(2, 1))))), error: "MALFORMED_TX" },
+);
+
+// uint32 fields: the chain keeps only the low 32 bits of a larger varint.
+malformed.push(
+  { name: "lock months above 32 bits", txBytes: hex(rawTx(oneMsg("/qorechain.stakingtier.v1.MsgLockDelegation", lockMsg(2n ** 32n + 12n)), smallAuth)), error: "MALFORMED_TX" },
+  { name: "register key algorithm id above 32 bits", txBytes: hex(rawTx(oneMsg("/qorechain.pqc.v1.MsgRegisterPQCKeyV2", cat(str(1, addr.bech32), uint(3, 2n ** 32n + 1n))), smallAuth)), error: "MALFORMED_TX" },
+  { name: "PQC layer algorithm id above 32 bits", txBytes: hex(rawTx(cat(sendBody(empty), pqcExt(uint(1, 2n ** 32n + 1n))), smallAuth)), error: "MALFORMED_TX" },
+);
 
 // ---- deposit queries -----------------------------------------------------------------
 const depositQueries = [

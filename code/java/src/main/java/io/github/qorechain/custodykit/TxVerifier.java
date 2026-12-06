@@ -105,18 +105,33 @@ public final class TxVerifier {
 
     private TxVerifier() {}
 
-    /** Verify a single-signer transaction. Throws on malformed input, never on a bad signature. */
+    private static final long SIGN_MODE_DIRECT = 1;
+
+    /**
+     * Verify a single-signer transaction. Throws on malformed input, never on a bad signature.
+     * {@code valid} also requires SIGN_MODE_DIRECT and exactly the expected public key type.
+     */
     public static VerifyTxResult verifyTx(VerifyTxArgs args) {
         JsonObject decoded = TxDecoder.decodeTx(args.txBytes());
         JsonArray signers = decoded.getAsJsonArray("signers");
-        String signerKey = "absent";
+        String expectedType = args.ethSecp256k1()
+                ? "/cosmos.evm.crypto.v1.ethsecp256k1.PubKey"
+                : "/cosmos.crypto.secp256k1.PubKey";
+        String signerKey = "mismatch";
+        boolean direct = false;
         if (signers.size() == 1) {
-            JsonElement pk = signers.get(0).getAsJsonObject().get("publicKey");
-            if (!pk.isJsonNull()) {
-                signerKey = pk.getAsString().equals(Proto.toHex(args.classicalPublicKey())) ? "match" : "mismatch";
+            JsonObject signer = signers.get(0).getAsJsonObject();
+            JsonElement type = signer.get("publicKeyType");
+            JsonElement pk = signer.get("publicKey");
+            if (type.isJsonNull()) {
+                signerKey = "absent";
+            } else if (type.getAsString().equals(expectedType)
+                    && !pk.isJsonNull()
+                    && pk.getAsString().equals(Proto.toHex(args.classicalPublicKey()))) {
+                signerKey = "match";
             }
-        } else {
-            signerKey = "mismatch";
+            JsonElement mode = signer.get("signMode");
+            direct = !mode.isJsonNull() && mode.getAsLong() == SIGN_MODE_DIRECT;
         }
         String version = args.signBytesVersion() == null ? "v2" : args.signBytesVersion();
         VerifyVersion vv = switch (version) {
@@ -151,6 +166,6 @@ public final class TxVerifier {
                 : pq.getSignBytesVersion().name().toLowerCase(Locale.ROOT);
         String pqReason = pq == null || pq.getReason() == null ? null : pq.getReason().name().toLowerCase(Locale.ROOT);
         return new VerifyTxResult(
-                r.getValid() && !signerKey.equals("mismatch"), r.getClassical(), signerKey, pqValid, pqVersion, pqReason);
+                r.getValid() && !signerKey.equals("mismatch") && direct, r.getClassical(), signerKey, pqValid, pqVersion, pqReason);
     }
 }

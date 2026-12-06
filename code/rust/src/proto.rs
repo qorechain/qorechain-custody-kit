@@ -128,3 +128,34 @@ pub fn as_uint(f: &Field<'_>, what: &str) -> Result<u64> {
     expect_wire(f, WIRE_VARINT, what)?;
     Ok(f.int)
 }
+
+/// Refuse a message in which a field that is not repeated appears more than
+/// once. Protobuf decoders disagree on such input (the last occurrence wins,
+/// embedded messages merge, some custom types keep the first value), so the
+/// kit fails closed instead of guessing what the chain will see.
+pub fn check_singular<'a>(
+    fields: Vec<Field<'a>>,
+    what: &str,
+    repeated: &[u64],
+) -> Result<Vec<Field<'a>>> {
+    let mut seen = std::collections::HashSet::new();
+    for f in &fields {
+        if repeated.contains(&f.num) {
+            continue;
+        }
+        if !seen.insert(f.num) {
+            return malformed(format!("{what}: field {} appears more than once", f.num));
+        }
+    }
+    Ok(fields)
+}
+
+/// A uint32 field. A varint above 2^32-1 is refused: the chain would keep
+/// only its low 32 bits.
+pub fn as_uint32(f: &Field<'_>, what: &str) -> Result<u64> {
+    let v = as_uint(f, what)?;
+    if v > u64::from(u32::MAX) {
+        return malformed(format!("{what}: field {} does not fit in 32 bits", f.num));
+    }
+    Ok(v)
+}
