@@ -24,7 +24,7 @@ from .proto import from_hex
 from .rest import DEFAULT_TESTNET_REST, get_json
 from .verify import QORESIGN_REQUIREMENT, verify_tx
 
-__version__ = "0.1.0"
+__version__ = "0.1.2"
 
 __all__ = [
     "ACCOUNT_PREFIX",

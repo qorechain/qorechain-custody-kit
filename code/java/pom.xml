@@ -7,7 +7,7 @@
 
   <groupId>io.github.qorechain</groupId>
   <artifactId>custody-kit-examples</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.2</version>
   <packaging>jar</packaging>
   <name>QoreChain custody kit (Java examples)</name>
   <description>Reference validators and helpers for custodians integrating QoreChain, built on QoreSign. Not published.</description>

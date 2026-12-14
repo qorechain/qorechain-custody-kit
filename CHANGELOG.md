@@ -3,7 +3,7 @@
 
 All notable changes are listed here.
 
-## [0.1.2] - Unreleased (proposed)
+## [0.1.2] - unreleased
 
 ### Changed
 

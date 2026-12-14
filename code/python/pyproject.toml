@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qorechain-custody-kit"
-version = "0.1.0"
+version = "0.1.2"
 description = "Reference validators and helpers for custodians integrating QoreChain. Not published."
 readme = "README.md"
 requires-python = ">=3.9"
