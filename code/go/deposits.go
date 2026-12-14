@@ -134,8 +134,10 @@ type DepositEntry struct {
 	Memo   string `json:"memo"`
 	// Creditable is true when the kit's rules consider this a deposit to credit.
 	Creditable bool `json:"creditable"`
-	// Reason says why it is not creditable: evm_failed, fee_refund or
-	// unsupported_message; nil when creditable.
+	// Reason says why it is not creditable; nil when creditable. For the
+	// whole transaction: code_missing, invalid_txhash or invalid_height (not
+	// final or malformed). For the transfer: evm_failed, fee_refund or
+	// unsupported_message.
 	Reason *string `json:"reason"`
 }
 
@@ -174,6 +176,10 @@ func (e txEventStruct) attr(key string) (string, bool) {
 
 var amountPart = regexp.MustCompile(`^(\d+)(.+)$`)
 var digits = regexp.MustCompile(`^\d+$`)
+var allZeros = regexp.MustCompile(`^0+$`)
+var txHashHex = regexp.MustCompile(`^[0-9A-Fa-f]{64}$`)
+
+func strPtr(s string) *string { return &s }
 
 func sumDenom(amounts, denom string) (*big.Int, bool) {
 	var total *big.Int
@@ -194,7 +200,12 @@ func sumDenom(amounts, denom string) (*big.Int, bool) {
 // to address in one tx_response (as returned by GET /cosmos/tx/v1beta1/txs
 // or /txs/{hash}), with a credit decision for each.
 //
-//   - A failed transaction (code != 0) gives nothing.
+//   - A failed transaction (code present and not 0) gives nothing.
+//   - A transfer is creditable only when the transaction is final and well
+//     formed: code present and 0, txhash exactly 64 hex characters, height
+//     present and above 0. Otherwise every entry is returned with Creditable
+//     false and reason code_missing, invalid_txhash or invalid_height (first
+//     failed check).
 //   - Transfers without a msg_index (fee payment) are ignored.
 //   - MsgSend and MsgMultiSend outputs are creditable.
 //   - MsgEthereumTx is creditable unless the EVM execution failed
@@ -210,8 +221,18 @@ func ExtractDeposits(resp TxResponse, address, denom string) ([]DepositEntry, er
 		denom = defaultDenom
 	}
 	out := []DepositEntry{}
+	// An absent or null code decodes to "".
 	if resp.Code != "" && resp.Code != "0" {
 		return out, nil
+	}
+	var txReason *string
+	switch {
+	case resp.Code == "":
+		txReason = strPtr("code_missing")
+	case !txHashHex.MatchString(resp.TxHash):
+		txReason = strPtr("invalid_txhash")
+	case !digits.MatchString(resp.Height) || allZeros.MatchString(resp.Height):
+		txReason = strPtr("invalid_height")
 	}
 	failedEvm := map[string]bool{}
 	for _, ev := range resp.Events {
@@ -250,9 +271,11 @@ func ExtractDeposits(resp TxResponse, address, denom string) ([]DepositEntry, er
 			}
 		}
 		sender, _ := ev.attr("sender")
-		var reason *string
+		// A transaction that is not final or not well formed credits nothing.
+		reason := txReason
 		set := func(s string) { reason = &s }
 		switch {
+		case reason != nil:
 		case messageType == MsgEthereumTx && failedEvm[idx]:
 			set("evm_failed")
 		case sender == FeeCollector:

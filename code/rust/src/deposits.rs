@@ -129,7 +129,10 @@ pub struct DepositEntry {
     pub memo: String,
     /// True when the kit's rules consider this a deposit to credit.
     pub creditable: bool,
-    /// `evm_failed`, `fee_refund` or `unsupported_message`; `None` when creditable.
+    /// Why it is not creditable; `None` when creditable. For the whole
+    /// transaction: `code_missing`, `invalid_txhash` or `invalid_height` (not
+    /// final or malformed). For the transfer: `evm_failed`, `fee_refund` or
+    /// `unsupported_message`.
     pub reason: Option<String>,
 }
 
@@ -200,7 +203,12 @@ fn sum_denom(amounts: &str, denom: &str) -> Option<String> {
 /// returned by `GET /cosmos/tx/v1beta1/txs` or `/txs/{hash}`), with a credit
 /// decision for each. Same rules as the TypeScript reference:
 ///
-/// - a failed transaction (`code != 0`) gives nothing;
+/// - a failed transaction (`code` present and not 0) gives nothing;
+/// - a transfer is creditable only when the transaction is final and well
+///   formed: `code` present and 0, `txhash` exactly 64 hex characters, `height`
+///   present and above 0; otherwise every entry is returned with
+///   `creditable: false` and `reason` `code_missing`, `invalid_txhash` or
+///   `invalid_height` (first failed check);
 /// - transfers without a `msg_index` (fee payment) are ignored;
 /// - `MsgSend` and `MsgMultiSend` outputs are creditable;
 /// - `MsgEthereumTx` is creditable unless the EVM execution failed
@@ -213,14 +221,30 @@ pub fn extract_deposits(
     denom: &str,
 ) -> Result<Vec<DepositEntry>> {
     let bech32 = account_bech32(address)?;
-    let code = match tx_response.get("code") {
-        Some(Value::Number(n)) => n.as_f64().unwrap_or(1.0),
-        Some(Value::String(s)) => s.parse::<f64>().unwrap_or(1.0),
-        _ => 0.0,
+    let code = tx_response.get("code").filter(|c| !c.is_null());
+    let code_zero = match code {
+        None => true,
+        Some(Value::Number(n)) => n.as_u64() == Some(0),
+        Some(Value::String(s)) => s == "0",
+        Some(_) => false,
     };
-    if code != 0.0 {
+    if !code_zero {
         return Ok(Vec::new());
     }
+    let txhash = as_text(tx_response.get("txhash"));
+    let height = as_text(tx_response.get("height"));
+    let tx_reason = if code.is_none() {
+        Some("code_missing")
+    } else if txhash.len() != 64 || !txhash.bytes().all(|c| c.is_ascii_hexdigit()) {
+        Some("invalid_txhash")
+    } else if height.is_empty()
+        || !height.bytes().all(|c| c.is_ascii_digit())
+        || height.bytes().all(|c| c == b'0')
+    {
+        Some("invalid_height")
+    } else {
+        None
+    };
     let body = tx_response.get("tx").and_then(|t| t.get("body"));
     let empty = Vec::new();
     let messages = body
@@ -274,7 +298,10 @@ pub fn extract_deposits(
             .unwrap_or("")
             .to_string();
         let sender = attr(ev, "sender").unwrap_or("").to_string();
-        let reason = if message_type == MSG_ETHEREUM_TX && failed_evm.contains(&idx) {
+        // A transaction that is not final or not well formed credits nothing.
+        let reason = if tx_reason.is_some() {
+            tx_reason
+        } else if message_type == MSG_ETHEREUM_TX && failed_evm.contains(&idx) {
             Some("evm_failed")
         } else if sender == FEE_COLLECTOR {
             Some("fee_refund")
@@ -284,8 +311,8 @@ pub fn extract_deposits(
             None
         };
         out.push(DepositEntry {
-            txhash: as_text(tx_response.get("txhash")),
-            height: as_text(tx_response.get("height")),
+            txhash: txhash.clone(),
+            height: height.clone(),
             msg_index,
             message_type,
             sender,

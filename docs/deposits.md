@@ -43,12 +43,13 @@ transfer       recipient=qor156px…  sender=qor1wv0f…  amount=100000000uqor  
 
 `extractDeposits(txResponse, address)` applies these rules and returns each incoming transfer with `creditable` and a `reason`:
 
-1. A transaction with `code != 0` moved nothing (except its fee): no entries.
+1. A transaction whose `code` is present and not 0 moved nothing (except its fee): no entries.
 2. A `transfer` without `msg_index` is the fee payment: ignored.
 3. The amount is read from the `transfer` event and filtered by denom. An event can list several coins (`1500000uqor,5erc20:0x…`); only `uqor` counts unless you ask for another denom. Credit `uqor` only; the testnet carries test denoms that mainnet does not, and the rule must not depend on that.
 4. `MsgSend` and `MsgMultiSend` outputs are creditable.
 5. `MsgEthereumTx` (an EVM transaction, see below) is creditable unless the EVM execution failed or the transfer is a gas refund.
 6. Anything else (reward withdrawals, contract calls, IBC) comes back with `reason: "unsupported_message"` for review rather than automatic credit.
+7. Nothing is creditable unless the `tx_response` is final and well formed: `code` present and `0` (a number or the string `"0"`), `txhash` exactly 64 hex characters, and `height` present and above 0. Otherwise every transfer to the address still comes back, with `creditable: false` and the reason of the first check that failed: `code_missing`, `invalid_txhash` or `invalid_height`. This reason takes precedence over the ones above. A response without a code or a height is not a committed result; query your node again later.
 
 Then, before crediting:
 
@@ -56,7 +57,7 @@ Then, before crediting:
 - Cross-check the amount against the message (`tx.body.messages[msg_index]`) and against the balance change.
 - Confirm the transaction hash on your own node (`GET /cosmos/tx/v1beta1/txs/{hash}`).
 
-The vectors (`deposits` in [`custody-v1.json`](../vectors/custody-v1.json)) cover each rule, including a failed transaction, a second denom, an EVM deposit, a failed EVM transaction, a gas refund and a mixed transaction.
+The vectors (`deposits` in [`custody-v1.json`](../vectors/custody-v1.json)) cover each rule, including a failed transaction, a missing code, a malformed hash or height, a second denom, an EVM deposit, a failed EVM transaction, a gas refund and a mixed transaction.
 
 ## EVM lane deposits
 

@@ -91,7 +91,11 @@ export interface DepositEntry {
   memo: string;
   /** True when the kit's rules consider this a deposit to credit. */
   creditable: boolean;
-  /** Why it is not creditable: `evm_failed`, `fee_refund` or `unsupported_message`; `null` when creditable. */
+  /**
+   * Why it is not creditable; `null` when creditable. For the whole transaction:
+   * `code_missing`, `invalid_txhash` or `invalid_height` (not final or malformed).
+   * For the transfer: `evm_failed`, `fee_refund` or `unsupported_message`.
+   */
   reason: string | null;
 }
 
@@ -108,6 +112,10 @@ function attr(ev: TxEvent, key: string): string | undefined {
   return ev.attributes?.find((a) => a.key === key)?.value;
 }
 
+function textOf(v: unknown): string {
+  return v === undefined || v === null ? "" : String(v);
+}
+
 function sumDenom(amounts: string, denom: string): bigint | undefined {
   let total: bigint | undefined;
   for (const part of amounts.split(",")) {
@@ -122,7 +130,11 @@ function sumDenom(amounts: string, denom: string): bigint | undefined {
  * returned by `GET /cosmos/tx/v1beta1/txs` or `/txs/{hash}`), with a credit
  * decision for each.
  *
- * - A failed transaction (`code != 0`) gives nothing.
+ * - A failed transaction (`code` present and not 0) gives nothing.
+ * - A transfer is creditable only when the transaction is final and well formed:
+ *   `code` present and 0, `txhash` exactly 64 hex characters, `height` present
+ *   and above 0. Otherwise every entry is returned with `creditable: false` and
+ *   `reason` `code_missing`, `invalid_txhash` or `invalid_height` (first failed check).
  * - Transfers without a `msg_index` (fee payment) are ignored.
  * - `MsgSend` and `MsgMultiSend` outputs are creditable.
  * - `MsgEthereumTx` is creditable unless the EVM execution failed
@@ -138,7 +150,15 @@ export function extractDeposits(
   const check = validateAddress(address);
   if (!check.valid) throw new CustodyKitError("INVALID_ARGUMENT", `deposit address: ${check.error}`);
   const denom = opts.denom ?? "uqor";
-  if (Number(txResponse.code ?? 0) !== 0) return [];
+  const code = txResponse.code;
+  const codeMissing = code === undefined || code === null;
+  if (!codeMissing && code !== 0 && code !== "0") return [];
+  const txhash = textOf(txResponse.txhash);
+  const height = textOf(txResponse.height);
+  let txReason: string | null = null;
+  if (codeMissing) txReason = "code_missing";
+  else if (!/^[0-9A-Fa-f]{64}$/.test(txhash)) txReason = "invalid_txhash";
+  else if (!/^\d+$/.test(height) || /^0+$/.test(height)) txReason = "invalid_height";
   const tx = (txResponse.tx ?? {}) as { body?: { messages?: Record<string, unknown>[]; memo?: string } };
   const messages = tx.body?.messages ?? [];
   const memo = tx.body?.memo ?? "";
@@ -162,13 +182,16 @@ export function extractDeposits(
     const msgIndex = Number(idx);
     const messageType = String(messages[msgIndex]?.["@type"] ?? "");
     const sender = attr(ev, "sender") ?? "";
-    let reason: string | null = null;
-    if (messageType === MSG_ETHEREUM_TX && failedEvm.has(idx)) reason = "evm_failed";
-    else if (sender === FEE_COLLECTOR) reason = "fee_refund";
-    else if (![MSG_SEND, MSG_MULTI_SEND, MSG_ETHEREUM_TX].includes(messageType)) reason = "unsupported_message";
+    // A transaction that is not final or not well formed credits nothing.
+    let reason: string | null = txReason;
+    if (reason === null) {
+      if (messageType === MSG_ETHEREUM_TX && failedEvm.has(idx)) reason = "evm_failed";
+      else if (sender === FEE_COLLECTOR) reason = "fee_refund";
+      else if (![MSG_SEND, MSG_MULTI_SEND, MSG_ETHEREUM_TX].includes(messageType)) reason = "unsupported_message";
+    }
     out.push({
-      txhash: String(txResponse.txhash ?? ""),
-      height: String(txResponse.height ?? ""),
+      txhash,
+      height,
       msgIndex,
       messageType,
       sender,

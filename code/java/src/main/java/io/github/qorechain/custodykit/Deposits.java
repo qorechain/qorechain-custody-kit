@@ -4,6 +4,7 @@ package io.github.qorechain.custodykit;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -50,8 +51,10 @@ public final class Deposits {
      *
      * @param amount integer amount in the base denom
      * @param creditable true when the kit's rules consider this a deposit to credit
-     * @param reason {@code evm_failed}, {@code fee_refund} or {@code unsupported_message}; null
-     *     when creditable
+     * @param reason why it is not creditable; null when creditable. For the whole transaction:
+     *     {@code code_missing}, {@code invalid_txhash} or {@code invalid_height} (not final or
+     *     malformed). For the transfer: {@code evm_failed}, {@code fee_refund} or {@code
+     *     unsupported_message}
      */
     public record DepositEntry(
             String txhash,
@@ -166,6 +169,17 @@ public final class Deposits {
         return total;
     }
 
+    private static boolean isZeroCode(JsonElement code) {
+        if (!code.isJsonPrimitive()) return false;
+        JsonPrimitive p = code.getAsJsonPrimitive();
+        return (p.isNumber() || p.isString()) && p.getAsString().equals("0");
+    }
+
+    private static String text(JsonElement e) {
+        if (e == null || e.isJsonNull()) return "";
+        return e.isJsonPrimitive() ? e.getAsString() : e.toString();
+    }
+
     private static String str(JsonObject o, String key, String fallback) {
         JsonElement e = o.get(key);
         return e == null || e.isJsonNull() ? fallback : e.getAsString();
@@ -177,7 +191,12 @@ public final class Deposits {
      * decision for each.
      *
      * <ul>
-     *   <li>A failed transaction ({@code code != 0}) gives nothing.</li>
+     *   <li>A failed transaction ({@code code} present and not 0) gives nothing.</li>
+     *   <li>A transfer is creditable only when the transaction is final and well formed: {@code
+     *       code} present and 0, {@code txhash} exactly 64 hex characters, {@code height} present
+     *       and above 0. Otherwise every entry is returned with {@code creditable = false} and
+     *       {@code reason} {@code code_missing}, {@code invalid_txhash} or {@code invalid_height}
+     *       (first failed check).</li>
      *   <li>Transfers without a {@code msg_index} (fee payment) are ignored.</li>
      *   <li>{@code MsgSend} and {@code MsgMultiSend} outputs are creditable.</li>
      *   <li>{@code MsgEthereumTx} is creditable unless the EVM execution failed ({@code
@@ -191,7 +210,14 @@ public final class Deposits {
         String d = denom == null ? "uqor" : denom;
         List<DepositEntry> out = new ArrayList<>();
         JsonElement code = txResponse.get("code");
-        if (code != null && !code.isJsonNull() && code.getAsLong() != 0) return out;
+        boolean codeMissing = code == null || code.isJsonNull();
+        if (!codeMissing && !isZeroCode(code)) return out;
+        String txhash = text(txResponse.get("txhash"));
+        String height = text(txResponse.get("height"));
+        String txReason = null;
+        if (codeMissing) txReason = "code_missing";
+        else if (!txhash.matches("[0-9A-Fa-f]{64}")) txReason = "invalid_txhash";
+        else if (!height.matches("[0-9]+") || height.matches("0+")) txReason = "invalid_height";
 
         JsonArray messages = new JsonArray();
         String memo = "";
@@ -233,14 +259,17 @@ public final class Deposits {
             }
             String sender = attr(ev, "sender");
             if (sender == null) sender = "";
-            String reason = null;
-            if (messageType.equals(MSG_ETHEREUM_TX) && failedEvm.contains(idx)) reason = "evm_failed";
-            else if (sender.equals(FEE_COLLECTOR)) reason = "fee_refund";
-            else if (!messageType.equals(MSG_SEND) && !messageType.equals(MSG_MULTI_SEND)
-                    && !messageType.equals(MSG_ETHEREUM_TX)) reason = "unsupported_message";
+            // A transaction that is not final or not well formed credits nothing.
+            String reason = txReason;
+            if (reason == null) {
+                if (messageType.equals(MSG_ETHEREUM_TX) && failedEvm.contains(idx)) reason = "evm_failed";
+                else if (sender.equals(FEE_COLLECTOR)) reason = "fee_refund";
+                else if (!messageType.equals(MSG_SEND) && !messageType.equals(MSG_MULTI_SEND)
+                        && !messageType.equals(MSG_ETHEREUM_TX)) reason = "unsupported_message";
+            }
             out.add(new DepositEntry(
-                    str(txResponse, "txhash", ""),
-                    str(txResponse, "height", ""),
+                    txhash,
+                    height,
                     msgIndex,
                     messageType,
                     sender,

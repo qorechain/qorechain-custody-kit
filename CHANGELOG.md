@@ -7,6 +7,16 @@ All notable changes are listed here.
 
 ### Changed
 
+- `extractDeposits` in every language credits a transfer only when the
+  `tx_response` is final and well formed: `code` present and 0, `txhash`
+  exactly 64 hex characters, and `height` present and above 0. Before, a
+  response without a `code` was treated as successful. Transfers in any other
+  response are returned with `creditable: false` and the new reason
+  `code_missing`, `invalid_txhash` or `invalid_height` (the first check that
+  failed). A `code` other than 0 still gives no entries.
+- Test vectors add deposit cases for a missing or null code, a code given as a
+  string, a missing, short, long, non-hex or `0x`-prefixed hash, and a missing,
+  empty, zero, negative or non-numeric height.
 - `decodeTx` in every language refuses with `MALFORMED_TX` a transaction in
   which a field that is not repeated appears more than once, at every level
   (TxRaw, TxBody, messages, Any, Coin, AuthInfo, Fee, SignerInfo, public key,

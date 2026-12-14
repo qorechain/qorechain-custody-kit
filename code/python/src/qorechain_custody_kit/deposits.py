@@ -92,10 +92,25 @@ def _sum_denom(amounts: str, denom: str) -> Optional[int]:
     return total
 
 
+def _is_zero_code(code: Any) -> bool:
+    if isinstance(code, bool):
+        return False
+    return (isinstance(code, int) and code == 0) or code == "0"
+
+
+def _text(v: Any) -> str:
+    return "" if v is None else str(v)
+
+
 def extract_deposits(tx_response: Dict[str, Any], address: str, denom: str = "uqor") -> List[Dict[str, Any]]:
     """Incoming transfers of ``denom`` to ``address`` in one ``tx_response``, with a credit decision.
 
-    - A failed transaction (``code != 0``) gives nothing.
+    - A failed transaction (``code`` present and not 0) gives nothing.
+    - A transfer is creditable only when the transaction is final and well formed:
+      ``code`` present and 0, ``txhash`` exactly 64 hex characters, ``height``
+      present and above 0. Otherwise every entry is returned with
+      ``creditable: False`` and ``reason`` ``code_missing``, ``invalid_txhash`` or
+      ``invalid_height`` (first failed check).
     - Transfers without a ``msg_index`` (fee payment) are ignored.
     - ``MsgSend`` and ``MsgMultiSend`` outputs are creditable.
     - ``MsgEthereumTx`` is creditable unless the EVM execution failed
@@ -106,8 +121,19 @@ def extract_deposits(tx_response: Dict[str, Any], address: str, denom: str = "uq
     check = validate_address(address)
     if not check["valid"]:
         raise CustodyKitError(INVALID_ARGUMENT, f"deposit address: {check['error']}")
-    if int(tx_response.get("code") or 0) != 0:
+    code = tx_response.get("code")
+    code_missing = code is None
+    if not code_missing and not _is_zero_code(code):
         return []
+    txhash = _text(tx_response.get("txhash"))
+    height = _text(tx_response.get("height"))
+    tx_reason: Optional[str] = None
+    if code_missing:
+        tx_reason = "code_missing"
+    elif not re.fullmatch(r"[0-9A-Fa-f]{64}", txhash):
+        tx_reason = "invalid_txhash"
+    elif not re.fullmatch(r"[0-9]+", height) or re.fullmatch(r"0+", height):
+        tx_reason = "invalid_height"
     body = (tx_response.get("tx") or {}).get("body") or {}
     messages = body.get("messages") or []
     memo = body.get("memo") or ""
@@ -133,17 +159,19 @@ def extract_deposits(tx_response: Dict[str, Any], address: str, denom: str = "uq
         msg_index = int(idx)
         message_type = str(messages[msg_index].get("@type", "")) if msg_index < len(messages) else ""
         sender = _attr(ev, "sender") or ""
-        reason: Optional[str] = None
-        if message_type == MSG_ETHEREUM_TX and idx in failed_evm:
-            reason = "evm_failed"
-        elif sender == FEE_COLLECTOR:
-            reason = "fee_refund"
-        elif message_type not in (MSG_SEND, MSG_MULTI_SEND, MSG_ETHEREUM_TX):
-            reason = "unsupported_message"
+        # A transaction that is not final or not well formed credits nothing.
+        reason: Optional[str] = tx_reason
+        if reason is None:
+            if message_type == MSG_ETHEREUM_TX and idx in failed_evm:
+                reason = "evm_failed"
+            elif sender == FEE_COLLECTOR:
+                reason = "fee_refund"
+            elif message_type not in (MSG_SEND, MSG_MULTI_SEND, MSG_ETHEREUM_TX):
+                reason = "unsupported_message"
         out.append(
             {
-                "txhash": str(tx_response.get("txhash", "")),
-                "height": str(tx_response.get("height", "")),
+                "txhash": txhash,
+                "height": height,
                 "msgIndex": msg_index,
                 "messageType": message_type,
                 "sender": sender,

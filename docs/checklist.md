@@ -25,7 +25,7 @@ A list of what an integration needs to have in place. It describes the network's
 ## Deposits
 
 - [ ] Height cursor over `transfer.recipient` (or `coin_received.receiver`), ascending.
-- [ ] Credit only `code == 0`, message-scoped transfers, `uqor`, `MsgSend` / `MsgMultiSend` / successful `MsgEthereumTx`; gas refunds and failed EVM executions excluded (`extractDeposits` rules).
+- [ ] Credit only `code` present and `0`, a 64-hex `txhash` and a `height` above 0, message-scoped transfers, `uqor`, `MsgSend` / `MsgMultiSend` / successful `MsgEthereumTx`; gas refunds and failed EVM executions excluded (`extractDeposits` rules).
 - [ ] Memo matched when using shared addresses (max 256 characters).
 - [ ] Decimals: 6 on the native lane, 18 on the EVM lane.
 - [ ] Credit after the block is committed; extra confirmations are a policy choice, not a protocol need.

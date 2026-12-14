@@ -3136,6 +3136,1321 @@
         ]
       },
       "expected": []
+    },
+    {
+      "name": "code missing",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "code_missing"
+        }
+      ]
+    },
+    {
+      "name": "code null",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": null,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "code_missing"
+        }
+      ]
+    },
+    {
+      "name": "code zero as a string",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": "0",
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": true,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "name": "non-zero code as a string",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "sdk",
+        "code": "5",
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "txhash in lower case",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": true,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "name": "txhash missing",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_txhash"
+        }
+      ]
+    },
+    {
+      "name": "txhash empty",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_txhash"
+        }
+      ]
+    },
+    {
+      "name": "txhash too short",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_txhash"
+        }
+      ]
+    },
+    {
+      "name": "txhash too long",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_txhash"
+        }
+      ]
+    },
+    {
+      "name": "txhash not hex",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1G1",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_txhash"
+        }
+      ]
+    },
+    {
+      "name": "txhash with 0x prefix",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "1000",
+        "txhash": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "height": "1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_txhash"
+        }
+      ]
+    },
+    {
+      "name": "height missing",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_height"
+        }
+      ]
+    },
+    {
+      "name": "height empty",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_height"
+        }
+      ]
+    },
+    {
+      "name": "height zero",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "0",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "0",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_height"
+        }
+      ]
+    },
+    {
+      "name": "height negative",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "-1000",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "-1000",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_height"
+        }
+      ]
+    },
+    {
+      "name": "height not a number",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "10a0",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "10a0",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_height"
+        }
+      ]
+    },
+    {
+      "name": "code missing and height zero",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "0",
+        "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "codespace": "",
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+          "height": "0",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "code_missing"
+        }
+      ]
+    },
+    {
+      "name": "txhash and height invalid",
+      "address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+      "txResponse": {
+        "height": "0",
+        "txhash": "",
+        "codespace": "",
+        "code": 0,
+        "tx": {
+          "@type": "/cosmos.tx.v1beta1.Tx",
+          "body": {
+            "messages": [
+              {
+                "@type": "/cosmos.bank.v1beta1.MsgSend",
+                "from_address": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "to_address": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "amount": [
+                  {
+                    "denom": "uqor",
+                    "amount": "1500000"
+                  },
+                  {
+                    "denom": "erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                    "amount": "5"
+                  }
+                ]
+              }
+            ],
+            "memo": "user-1234"
+          }
+        },
+        "events": [
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "qor1npvwllfr9dqr8erajqqr6s0vxnk2ak55am9g2c",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "1500000uqor,5erc20:0x02292293c13880a26242690eb70a0e42B8E91c28",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "txhash": "",
+          "height": "0",
+          "msgIndex": 0,
+          "messageType": "/cosmos.bank.v1beta1.MsgSend",
+          "sender": "qor19rl4cm2hmr8afy4kldpxz3fka4jguq0agt672h",
+          "amount": "1500000",
+          "denom": "uqor",
+          "memo": "user-1234",
+          "creditable": false,
+          "reason": "invalid_txhash"
+        }
+      ]
     }
   ]
 }

@@ -610,6 +610,38 @@ const mixed = txr(
     ev("transfer", { recipient: S, sender: A, amount: "9uqor", msg_index: "1" }),
   ],
 );
+// A transfer is credited only from a final, well-formed tx_response: code present
+// and 0, txhash of exactly 64 hex characters, height present and above 0. Anything
+// else comes back not creditable with the reason that names the first failed check.
+// The cases start from the bank send above, cut down to its one incoming transfer.
+const base = { ...bankSend, events: bankSend.events.filter((e) => e.type === "transfer" && e.attributes.some((a) => a.key === "msg_index")) };
+const without = (t, key) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== key));
+const sendEntry = (t, reason) => ({
+  ...entry(t, 0, "/cosmos.bank.v1beta1.MsgSend", S, "1500000", "user-1234", reason),
+  txhash: typeof t.txhash === "string" ? t.txhash : "",
+  height: typeof t.height === "string" ? t.height : "",
+});
+const finalityCase = (name, t, reason) => ({ name, address: A, txResponse: t, expected: [sendEntry(t, reason)] });
+const finality = [
+  finalityCase("code missing", without(base, "code"), "code_missing"),
+  finalityCase("code null", { ...base, code: null }, "code_missing"),
+  finalityCase("code zero as a string", { ...base, code: "0" }, null),
+  { name: "non-zero code as a string", address: A, txResponse: { ...base, code: "5", codespace: "sdk" }, expected: [] },
+  finalityCase("txhash in lower case", { ...base, txhash: "a1".repeat(32) }, null),
+  finalityCase("txhash missing", without(base, "txhash"), "invalid_txhash"),
+  finalityCase("txhash empty", { ...base, txhash: "" }, "invalid_txhash"),
+  finalityCase("txhash too short", { ...base, txhash: "A1".repeat(31) }, "invalid_txhash"),
+  finalityCase("txhash too long", { ...base, txhash: "A1".repeat(32) + "A" }, "invalid_txhash"),
+  finalityCase("txhash not hex", { ...base, txhash: "G1".repeat(32) }, "invalid_txhash"),
+  finalityCase("txhash with 0x prefix", { ...base, txhash: "0x" + "a1".repeat(32) }, "invalid_txhash"),
+  finalityCase("height missing", without(base, "height"), "invalid_height"),
+  finalityCase("height empty", { ...base, height: "" }, "invalid_height"),
+  finalityCase("height zero", { ...base, height: "0" }, "invalid_height"),
+  finalityCase("height negative", { ...base, height: "-1000" }, "invalid_height"),
+  finalityCase("height not a number", { ...base, height: "10a0" }, "invalid_height"),
+  finalityCase("code missing and height zero", { ...without(base, "code"), height: "0" }, "code_missing"),
+  finalityCase("txhash and height invalid", { ...base, txhash: "", height: "0" }, "invalid_txhash"),
+];
 const deposits = [
   { name: "bank send with a second denom", address: A, txResponse: bankSend, expected: [entry(bankSend, 0, "/cosmos.bank.v1beta1.MsgSend", S, "1500000", "user-1234", null)] },
   { name: "same send, hex address", address: ethAddr.hex, txResponse: bankSend, expected: [entry(bankSend, 0, "/cosmos.bank.v1beta1.MsgSend", S, "1500000", "user-1234", null)] },
@@ -628,6 +660,7 @@ const deposits = [
     ],
   },
   { name: "not the recipient", address: FEE_COLLECTOR, txResponse: bankSend, expected: [] },
+  ...finality,
 ];
 
 const vectors = {

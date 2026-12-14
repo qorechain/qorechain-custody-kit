@@ -17,7 +17,7 @@ Networks: mainnet qorechain-vladi (REST https://api.qore.host, RPC https://rpc.q
 - validateAddress(input, {allow, requireEip55}) -> {valid, kind, format, checksum, bech32, hex} | {valid:false, error}
 - decodeTx(txBytes) -> messages, memo, fee, signers, pqcLayers, txHash
 - verifyTx({txBytes, chainId, accountNumber, classicalPublicKey, classicalKeyType, pqPublicKey}) -> {valid, classical, signerKey, pq}
-- buildDepositQuery({address, minHeight, maxHeight, event, page, limit, orderBy}) -> REST path; extractDeposits(txResponse, address, {denom}) -> entries with creditable/reason
+- buildDepositQuery({address, minHeight, maxHeight, event, page, limit, orderBy}) -> REST path; extractDeposits(txResponse, address, {denom}) -> entries with creditable/reason (creditable only with code present and 0, a 64-hex txhash and height > 0)
 - Error codes: MALFORMED_TX, UNKNOWN_FIELD, INVALID_ARGUMENT; address codes EMPTY, WHITESPACE, BAD_HEX, BAD_EIP55, NO_CHECKSUM, MIXED_CASE, BAD_BECH32, BAD_CHECKSUM, WRONG_PREFIX, BAD_LENGTH, KIND_NOT_ALLOWED
 
 ## Vectors
