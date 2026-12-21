@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""verify_tx: requires qorechain-qoresign 0.1.1 (skipped when it is not installed)."""
+"""verify_tx: requires qorechain-qoresign 0.3.1 (skipped when it is not installed)."""
 
 import json
 
@@ -9,7 +9,7 @@ from qorechain_custody_kit import from_hex, verify_tx
 
 from .conftest import VECTORS_DIR
 
-pytest.importorskip("qoresign", reason="verify_tx requires qorechain-qoresign 0.1.1")
+pytest.importorskip("qoresign", reason="verify_tx requires qorechain-qoresign 0.3.1")
 
 V = json.loads((VECTORS_DIR / "custody-v1.json").read_text(encoding="utf-8"))
 CASES = [(t, c) for t in V["transactions"] for c in t["verifyCases"]]

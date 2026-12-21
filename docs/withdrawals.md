@@ -30,7 +30,7 @@ Sequence: each account's transactions must carry consecutive sequences. A refusa
   | v3.2.5 and later | `ceil(gas_used × 1.02) + 2000` | simulation charges the ML-DSA-87 verification exactly |
   | before v3.2.5 | `ceil((gas_used + 40000) × 1.4)` | about 35,000 gas of the verification is not part of the simulation |
 
-  Tell which applies with `GET /cosmos/upgrade/v1beta1/applied_plan/v3.2.5`: a height above 0 means the exact rule. Today the testnet has applied v3.2.5 and mainnet has not (pending governance); switch rules automatically rather than by date. QoreSign's `suggestGasLimit` and `simulateTx` implement both.
+  Tell which applies with `GET /cosmos/upgrade/v1beta1/applied_plan/v3.2.5`: a height above 0 means the exact rule. Both public networks have applied v3.2.5 (mainnet at height 3,906,833); keep the check for your own nodes and switch rules automatically rather than by date. QoreSign's `suggestGasLimit` and `simulateTx` implement both.
 - After choosing the gas limit, rebuild `AuthInfo` with the final fee and **sign again**: both signatures cover the fee.
 - Simulation returns balance changes as `coin_spent` / `coin_received` events; check them against what you intend to send. A failed simulation is a reason not to sign.
 
@@ -40,7 +40,7 @@ An EVM payout rail needs the same ML-DSA-87 key, plus window management:
 
 1. Register the key (native lane, once).
 2. Open a window with a hybrid-signed `MsgOpenEVMWindow`. Size `max_value` to cover every payout's value **plus** its maximum fee (gas limit × max fee per gas), and use `native_only: true` for QOR payouts. Opening advances the nonce: open first, then read the nonce.
-3. Sign EIP-1559 transactions with secp256k1 as usual (chain id 9801 on mainnet, 9800 on the testnet). Base fee 100 gwei; `eth_gasPrice` returns 112.5 gwei. `eth_estimateGas` needs no window.
+3. Sign EIP-1559 transactions with secp256k1 as usual (chain id 9801 on mainnet, 9800 on the testnet). Base fee 100 gwei; `eth_gasPrice` returns 112.5 gwei. `eth_estimateGas` needs no window. From `v3.3.0` one EVM transaction may ask for at most **16,777,216** gas (`GET /qorechain/pqc/v1/evm_limits` answers `tx_max_gas`); a transaction with a larger gas limit is refused. Take the estimate with your margin, then cap it at that value.
 4. Watch `GET /qorechain/pqc/v1/evm_window/{address}` and open a new window before `remaining_txs`, `remaining_value` or `remaining_blocks` runs out, so a batch does not stop half way. Close it (`MsgCloseEVMWindow`) when the batch is done.
 
 Measured on the testnet, a hybrid `MsgOpenEVMWindow` uses about 187,000 gas. Refusals: codespace `pqc`, codes 26, 27 and 28 (see [errors](errors.md)).

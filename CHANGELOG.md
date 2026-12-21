@@ -7,6 +7,16 @@ All notable changes are listed here.
 
 ### Changed
 
+- Documentation for chain release v3.3.0 (testnet since height 11,529,500,
+  mainnet scheduled at height 4,881,500): the proof of possession is required
+  when an ML-DSA-87 key is registered (`pqc` code 231, refused before a block
+  with no fee); `pqc` code 8 for classical-only transactions from accounts
+  without a key; one EVM transaction may ask for at most 16,777,216 gas; event
+  searches matching more than 100,000 results are refused, so deposit queries
+  should carry height bounds. The sign-bytes check reads the
+  `pqc-sign-bytes-v2` protocol feature first and falls back to the applied
+  plans `v3.2.0` or `v3.1.98`.
+- QoreSign 0.3.1 in every language (Go, Rust, TypeScript, Java, Python).
 - `extractDeposits` in every language credits a transfer only when the
   `tx_response` is final and well formed: `code` present and 0, `txhash`
   exactly 64 hex characters, and `height` present and above 0. Before, a

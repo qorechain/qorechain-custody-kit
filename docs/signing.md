@@ -37,7 +37,7 @@ v1 = BE32(len(B0)) || B0 || BE32(len(A)) || A
 v2 = "qorechain-pqc-hybrid-v2" || BE64(len(chain_id)) || chain_id || v1
 ```
 
-Both public networks verify **v2** (mainnet since its `v3.2.0` upgrade at height 2,981,742; testnet since `v3.1.98` at height 5,746,000; check with `GET /cosmos/upgrade/v1beta1/applied_plan/v3.2.0`). `v1` matters only for reproducing old signatures. Sign with `ML-DSA.Sign(sk, v2, ctx = "")`; the network accepts both the hedged and the deterministic variant of FIPS 204.
+Both public networks verify **v2** (mainnet since its `v3.2.0` upgrade at height 2,981,742; testnet since `v3.1.98` at height 5,746,000). To decide in code, read `GET /qorechain/pqc/v1/protocol_features` first: v2 is active when it lists `pqc-sign-bytes-v2` with `enabled: true`. If that route is not available, fall back to the applied plans and ask for both names: v2 is active when `GET /cosmos/upgrade/v1beta1/applied_plan/v3.2.0` **or** `GET /cosmos/upgrade/v1beta1/applied_plan/v3.1.98` returns a height above 0. Never check one plan name only: each network reached v2 through a different release. `v1` matters only for reproducing old signatures. Sign with `ML-DSA.Sign(sk, v2, ctx = "")`; the network accepts both the hedged and the deterministic variant of FIPS 204.
 
 Order of operations: encode body and auth info (fee and gas fixed), compute the v2 sign-bytes, sign with ML-DSA-87, append the extension, sign the `SignDoc` with secp256k1, broadcast.
 
@@ -57,7 +57,7 @@ A hybrid transaction is about 4.7 KB larger than a classical one. Gas includes a
 
 ### Registering the key
 
-`MsgRegisterPQCKeyV2 { sender, public_key, algorithm_id = 1, ecdsa_pubkey (33-byte compressed key of sender), key_type = "hybrid", proof_of_possession }`, signed classically from the keyless account. The proof of possession is optional on account keys today, and recommended: an ML-DSA-87 signature over
+`MsgRegisterPQCKeyV2 { sender, public_key, algorithm_id = 1, ecdsa_pubkey (33-byte compressed key of sender), key_type = "hybrid", proof_of_possession }`, signed classically from the keyless account. From `v3.3.0` the proof of possession is **required**: a registration without it is refused with codespace `pqc`, code 231, before it reaches a block, and no fee is charged. The proof is an ML-DSA-87 signature over
 
 ```
 "qorechain-pqc-pop-v1|" + chain_id + "|" + algorithm_id + "|" + sender + "|" + lowercase_hex(public_key)

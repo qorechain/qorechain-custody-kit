@@ -2,7 +2,7 @@
 """QoreChain custody kit, Python port.
 
 Address validation, transaction decoding and the deposit filter need no
-dependency. ``verify_tx`` requires qorechain-qoresign 0.1.1.
+dependency. ``verify_tx`` requires qorechain-qoresign 0.3.1.
 """
 
 from .address import ACCOUNT_PREFIX, VALIDATOR_PREFIX, eip55, validate_address

@@ -16,12 +16,13 @@ Decoding is already implemented in the QoreChain SDK: `decodeTxError({ code, cod
 | `sdk` | 12 | memo too large | memo limit is 256 characters |
 | `sdk` | 13 | insufficient fee | gas price below 0.1 uqor |
 | `sdk` | 19 | transaction already in the mempool | wait for it; do not re-sign with a new sequence |
-| `pqc` | 20 | hybrid PQC signature required | the transaction has no ML-DSA-87 layer and is not a keyless-account registration |
+| `pqc` | 8 | classical fallback not allowed | a classical-only transaction from an account with no ML-DSA-87 key: register the key first (the registration itself is accepted classically) |
+| `pqc` | 20 | hybrid PQC signature required | the transaction has no ML-DSA-87 layer and is not a keyless-account registration; from `v3.3.0` every transaction of an account with a registered key must carry it |
 | `pqc` | 21 | hybrid PQC signature verification failed | wrong key, or sign-bytes v1 where the network verifies v2 |
 | `pqc` | 7 | PQC account already registered | the key is registered already; read `/qorechain/pqc/v1/account/{address}` |
 | `pqc` | 45 | `ecdsa_pubkey` is not the signer's compressed secp256k1 key | registration: pass the sender's own 33-byte key |
 | `pqc` | 230 | the ML-DSA-87 key gives no post-quantum protection | generate a proper key |
-| `pqc` | 231 | proof of possession does not verify | sign the proof with the key being registered, over the exact string |
+| `pqc` | 231 | proof of possession missing or does not verify | from `v3.3.0` the proof is required: sign it with the key being registered, over the exact string (see [signing](signing.md#registering-the-key)); a registration without it is refused before a block, with no fee |
 | `pqc` | 232 | the key was used by this account before | rotation must go to a new key |
 | `pqc` | 234 | key maintenance from a keyed account needs the hybrid signature | sign the rotation hybrid with the current key |
 | `pqc` | 26 | no open EVM authorization window (or no registered key: read the text) | register a key, then open a window |

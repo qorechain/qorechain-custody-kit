@@ -7,11 +7,11 @@ Pure-Python port of the kit's validators and helpers. No runtime dependency.
 | `validate_address` (`qor1`, `qorvaloper1`, `0x` with EIP-55) | nothing |
 | `decode_tx`, `decode_message` | nothing |
 | `build_deposit_query`, `deposit_event_query`, `extract_deposits` | nothing |
-| `verify_tx` | **requires qorechain-qoresign 0.1.1** (`pip install qorechain-qoresign==0.1.1`) |
+| `verify_tx` | **requires qorechain-qoresign 0.3.1** (`pip install qorechain-qoresign==0.3.1`) |
 
-`verify_tx` uses QoreSign for the secp256k1 and ML-DSA-87 verification. Until
-qorechain-qoresign 0.1.1 is on PyPI, `verify_tx` raises `ImportError` and its
-tests are skipped. The Keccak-256 in this package is used only for the EIP-55
+`verify_tx` uses QoreSign for the secp256k1 and ML-DSA-87 verification. Without
+qorechain-qoresign installed, `verify_tx` raises `ImportError` and its tests are
+skipped. The Keccak-256 in this package is used only for the EIP-55
 address checksum, never for signatures.
 
 Errors are `CustodyKitError` with a stable `code` (`MALFORMED_TX`,
@@ -25,7 +25,7 @@ cd code/python
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest                                   # vectors; verify_tx tests skip without qoresign
-pip install qorechain-qoresign==0.1.1    # runs the verify_tx tests too
+pip install qorechain-qoresign==0.3.1    # runs the verify_tx tests too
 QORE_LIVE_TEST=1 pytest tests/test_live.py   # read-only testnet checks
 ```
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verify a signed native-lane transaction before it is broadcast.
 
-Requires qorechain-qoresign 0.1.1 (``pip install qorechain-qoresign==0.1.1``),
+Requires qorechain-qoresign 0.3.1 (``pip install qorechain-qoresign==0.3.1``),
 which provides the secp256k1 and ML-DSA-87 verification. The rest of this
 package works without it.
 
@@ -14,7 +14,7 @@ from typing import Any, Dict, Optional
 
 from .decode import decode_tx
 
-QORESIGN_REQUIREMENT = "qorechain-qoresign==0.1.1"
+QORESIGN_REQUIREMENT = "qorechain-qoresign==0.3.1"
 
 _SIGN_MODE_DIRECT = 1
 
@@ -30,7 +30,7 @@ def _qoresign() -> Any:
         import qoresign  # type: ignore[import-not-found]
     except ImportError as e:
         raise ImportError(
-            f"verify_tx requires qorechain-qoresign 0.1.1 (pip install {QORESIGN_REQUIREMENT})"
+            f"verify_tx requires qorechain-qoresign 0.3.1 (pip install {QORESIGN_REQUIREMENT})"
         ) from e
     return qoresign
 
@@ -44,7 +44,7 @@ def verify_tx(
     pq_public_key: Optional[bytes] = None,
     sign_bytes_version: str = "v2",
 ) -> Dict[str, Any]:
-    """Verify a single-signer transaction. Requires qorechain-qoresign 0.1.1.
+    """Verify a single-signer transaction. Requires qorechain-qoresign 0.3.1.
 
     ``classical_key_type`` is ``secp256k1`` (coin type 118 accounts) or
     ``eth_secp256k1`` (eth-native accounts). Omit ``pq_public_key`` to check

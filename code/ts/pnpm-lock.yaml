@@ -12,8 +12,8 @@ importers:
         specifier: 2.4.0
         version: 2.4.0
       '@qorechain/qoresign':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.3.1
+        version: 0.3.1
     devDependencies:
       '@types/node':
         specifier: 22.20.5
@@ -208,12 +208,12 @@ packages:
     resolution: {integrity: sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==}
     engines: {node: '>= 20.19.0'}
 
-  '@qorechain/pqc@0.2.3':
-    resolution: {integrity: sha512-YLzcfwkeq9mCyTcFf/BQFB7dsNIkyFcUluByp1zrJ7SRAkPj8cwPmv7jtw5Xeh7K80FgwzlvtBeZb/dzzknWZA==}
+  '@qorechain/pqc@0.2.5':
+    resolution: {integrity: sha512-G+bGIR3Kt+hJqpSv0cZiwK0EkkmFmPBdd0Pbn79tJTNjgynlSUh61e1amHKL0p3v94yzE65YsqoXt2ks9wqylQ==}
     engines: {node: '>=18'}
 
-  '@qorechain/qoresign@0.1.0':
-    resolution: {integrity: sha512-PF4x20G3l1+Qym762WOuoGv/0jN+BMeqIPWwZIGlxF0OMulOIVX2s7yzBaTjrAJUilqUwJKUNtDvLnPEPJFD8g==}
+  '@qorechain/qoresign@0.3.1':
+    resolution: {integrity: sha512-4IiSi9hBEG+mMyG8vKdVQBcl5BObg03Ms36y5H5CxKRh0zX+ILg3tTT0Jk6LwE+hMaMhMi9EV5ExwiZafti38g==}
     engines: {node: '>=20'}
 
   '@rollup/rollup-android-arm-eabi@4.65.1':
@@ -712,16 +712,16 @@ snapshots:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
 
-  '@qorechain/pqc@0.2.3':
+  '@qorechain/pqc@0.2.5':
     dependencies:
       '@noble/hashes': 2.4.0
       '@noble/post-quantum': 0.7.1
 
-  '@qorechain/qoresign@0.1.0':
+  '@qorechain/qoresign@0.3.1':
     dependencies:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
-      '@qorechain/pqc': 0.2.3
+      '@qorechain/pqc': 0.2.5
       '@scure/base': 2.4.0
       '@scure/bip32': 2.4.0
       '@scure/bip39': 2.4.0

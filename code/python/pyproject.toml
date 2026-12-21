@@ -16,7 +16,7 @@ classifiers = ["Private :: Do Not Upload"]
 
 [project.optional-dependencies]
 # verify_tx needs the ML-DSA-87 and secp256k1 verification of QoreSign.
-verify = ["qorechain-qoresign==0.1.1"]
+verify = ["qorechain-qoresign==0.3.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,7 +1,7 @@
 # Custody kit: Java
 
 Java 17 examples of the kit's helpers, built on QoreSign for the JVM
-(`io.github.qorechain:qoresign:0.1.0`) and Gson. Not published: copy what you need.
+(`io.github.qorechain:qoresign:0.3.1`) and Gson. Not published: copy what you need.
 
 | Class | What it does |
 |---|---|
@@ -47,7 +47,7 @@ mvn -q exec:java -Dexec.args="deposits qor1... --from-height 100 --to-height 200
 
 | Artifact | Version | Licence |
 |---|---|---|
-| `io.github.qorechain:qoresign` | 0.1.0 | Apache-2.0 |
+| `io.github.qorechain:qoresign` | 0.3.1 | Apache-2.0 |
 | `net.java.dev.jna:jna` (via qoresign) | 5.19.1 | Apache-2.0 (dual-licensed with LGPL-2.1, used under Apache-2.0) |
 | `org.jetbrains.kotlin:kotlin-stdlib` (via qoresign) | 2.4.21 | Apache-2.0 |
 | `org.jetbrains:annotations` (via kotlin-stdlib) | 13.0 | Apache-2.0 |

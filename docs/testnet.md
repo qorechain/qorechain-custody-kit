@@ -10,7 +10,7 @@ Rehearse every flow on the testnet before mainnet. The testnet receives each nod
 | REST | `https://api.qore.host` | `https://api-testnet.qore.host` |
 | Consensus RPC | `https://rpc.qore.host` | `https://rpc-testnet.qore.host` |
 | EVM JSON-RPC | `https://evm.qore.host` | `https://evm-testnet.qore.host` |
-| Node release (27 Oct 2026) | v3.2.4 (v3.2.5 pending governance) | v3.2.6 (v3.2.5 applied at height 8,890,800) |
+| Node release (21 Dec 2026) | v3.2.10 (applied at height 4,653,500); v3.3.0 scheduled at height 4,881,500, about 22 Dec 2026, subject to governance | v3.3.0 (applied at height 11,529,500) |
 | Block time (measured) | about 3.1 s | about 1.3 s |
 | Minimum gas price | 0.1 uqor | 0.1 uqor |
 | Unbonding | 21 days | 21 days |
@@ -21,8 +21,9 @@ Public endpoints are rate-limited and meant for development. Run your own node f
 
 ## Differences that matter for a rehearsal
 
-- **Gas rule.** The testnet runs v3.2.5 or later, where simulation includes the ML-DSA-87 verification; mainnet does not yet. Use the release check in [withdrawals](withdrawals.md#fees-and-gas) rather than assuming either.
-- **Precompiles through EVM windows.** The testnet runs v3.2.8: standard precompile methods are refused through a window unless `staking_validators` or `ibc_receivers` admits them, and a key change closes the window (see [signing](signing.md#window-messages)). Some precompiles are active on the testnet only.
+- **v3.3.0 on the testnet first.** Until mainnet applies v3.3.0, only the testnet requires the proof of possession when a key is registered (code 231, see [signing](signing.md#registering-the-key)), caps one EVM transaction at 16,777,216 gas (see [withdrawals](withdrawals.md#evm-lane)) and refuses event searches that match more than 100,000 results (see [deposits](deposits.md#native-lane-the-query)). Build for these rules now: they hold on both networks once mainnet upgrades.
+- **Gas rule.** Both networks run v3.2.5 or later, where simulation includes the ML-DSA-87 verification. Use the release check in [withdrawals](withdrawals.md#fees-and-gas) rather than assuming it.
+- **Precompiles through EVM windows.** Since v3.2.8: standard precompile methods are refused through a window unless `staking_validators` or `ibc_receivers` admits them, and a key change closes the window (see [signing](signing.md#window-messages)). Some precompiles are active on the testnet only.
 - **Other denominations.** The testnet carries test tokens (bank denoms `erc20:0x…` and an IBC token) that mainnet does not. A deposit scanner must credit `uqor` only on both.
 - **Test funds.** Use the faucet in the [QoreChain dashboard](https://dashboard.qorechain.io) (see the [faucet guide](https://docs.qorechain.io/dashboard/faucet)). Testnet QOR has no value.
 

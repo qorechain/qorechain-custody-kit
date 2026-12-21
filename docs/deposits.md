@@ -23,6 +23,8 @@ GET /cosmos/tx/v1beta1/txs?query=transfer.recipient='qor1…' AND tx.height>=100
 
 `buildDepositQuery` in [`code/`](../code) builds exactly this path (RFC 3986 percent-encoding, `limit` 1 to 100). It accepts a `0x` address and converts it to `qor1`, since events always carry the bech32 form. A scanner keeps a height cursor and asks for `[cursor, latest]` in ascending order. The response has `tx_responses` and a `total`.
 
+From `v3.3.0` the network refuses an event search (`/cosmos/tx/v1beta1/txs`, `tx_search`, `block_search`) whose query matches more than 100,000 results. A busy address, or a query with no height bounds, can reach that limit. Always bound the query with `tx.height>=` and `tx.height<=` and keep each range small enough to stay well under the limit (a scanner that advances its cursor in fixed windows of a few thousand blocks does). If a range is refused, split it in two and query each half.
+
 Alternatives:
 
 - `GET /cosmos/tx/v1beta1/txs/block/{height}` returns every transaction of a block; useful for a scanner that walks heights instead of searching.
