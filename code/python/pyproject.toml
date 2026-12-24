@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qorechain-custody-kit"
-version = "0.1.2"
+version = "0.1.3"
 description = "Reference validators and helpers for custodians integrating QoreChain. Not published."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -16,7 +16,7 @@ classifiers = ["Private :: Do Not Upload"]
 
 [project.optional-dependencies]
 # verify_tx needs the ML-DSA-87 and secp256k1 verification of QoreSign.
-verify = ["qorechain-qoresign==0.3.1"]
+verify = ["qorechain-qoresign==0.3.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

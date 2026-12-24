@@ -1,6 +1,6 @@
 {
   "name": "@qorechain/custody-kit-examples",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Reference validators and helpers for custodians integrating QoreChain, built on QoreSign. Not published.",
   "license": "Apache-2.0",
@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",
-    "@qorechain/qoresign": "0.3.1"
+    "@qorechain/qoresign": "0.3.2"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

@@ -21,7 +21,7 @@ Networks: mainnet `qorechain-vladi` (REST `https://api.qore.host`, EVM chain id 
 |---|---|
 | [`docs/`](docs) | [signing per lane](docs/signing.md), [addresses](docs/addresses.md), [deposits](docs/deposits.md), [withdrawals](docs/withdrawals.md), [staking](docs/staking.md), [errors](docs/errors.md), [key management](docs/key-management.md), [testnet](docs/testnet.md), [checklist](docs/checklist.md), [FAQ](docs/faq.md) |
 | [`code/ts`](code/ts) | TypeScript reference, over `@qorechain/qoresign` |
-| [`code/python`](code/python) | Python; `verify_tx` requires `qorechain-qoresign` 0.3.1 |
+| [`code/python`](code/python) | Python; `verify_tx` requires `qorechain-qoresign` 0.3.2 |
 | [`code/go`](code/go) | Go, over `github.com/qorechain/qoresign/go` |
 | [`code/rust`](code/rust) | Rust, over the `qorechain-qoresign` crate |
 | [`code/java`](code/java) | Java, over `io.github.qorechain:qoresign` |

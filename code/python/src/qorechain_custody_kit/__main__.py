@@ -7,7 +7,7 @@
                                            --pubkey HEX [--eth] [--pq-pubkey HEX]
     python -m qorechain_custody_kit deposits <address> [--from-height H] [--to-height H] [--rest URL]
 
-``verify`` requires qorechain-qoresign 0.3.1.
+``verify`` requires qorechain-qoresign 0.3.2.
 """
 
 import argparse
